@@ -98,19 +98,21 @@ body {
     overflow-x: hidden;
     width: 100%;
     position: relative;
-}
-
-body {
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
     background-color: var(--ios-bg-primary);
     color: var(--ios-text-primary);
     min-height: 100vh;
     padding: var(--ios-spacing-md);
-    padding-bottom: 140px;
+    padding-bottom: 0; /* Убираем 140px пустоты! */
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     animation: backgroundBreathing 8s ease-in-out infinite;
+}
+
+/* А отступ под навигацию даем последней карточке */
+.tab-content.active .card:last-child {
+    margin-bottom: 120px; /* Здесь отступ будет частью контента, а не пустотой */
 }
 
 .container {
@@ -145,52 +147,7 @@ ion-icon {
     vertical-align: middle;
 }
 
-/* ============================================
-   7. ВЕРХНИЙ ЗАГОЛОВОК
-   ============================================ */
 
-.top-header {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    background: rgba(242, 242, 247, 0.85);
-    backdrop-filter: var(--ios-blur);
-    -webkit-backdrop-filter: var(--ios-blur);
-    margin: calc(-1 * var(--ios-spacing-md)) calc(-1 * var(--ios-spacing-md)) var(--ios-spacing-lg) calc(-1 * var(--ios-spacing-md));
-    padding: var(--ios-spacing-md);
-    border-bottom: 0.5px solid var(--ios-border);
-    width: calc(100% + (var(--ios-spacing-md) * 2));
-    box-sizing: border-box;
-    background: linear-gradient(135deg, rgba(242, 242, 247, 0.95) 0%, rgba(230, 230, 240, 0.95) 50%, rgba(242, 242, 247, 0.95) 100%);
-    background-size: 200% 200%;
-    animation: gradientShift 6s ease infinite;
-}
-
-@keyframes gradientShift {
-    0% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
-}
-
-.top-header h1 {
-    color: var(--ios-text-primary);
-    font-size: 34px;
-    font-weight: 700;
-    letter-spacing: -0.8px;
-    word-wrap: break-word;
-    line-height: 1.2;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    text-wrap: balance;
-}
-
-.header-icon {
-    font-size: 60px;
-    color: var(--ios-danger);
-    flex-shrink: 0;
-    animation: floatIcon 3s ease-in-out infinite;
-}
 
 /* ============================================
 8. НИЖНЯЯ НАВИГАЦИЯ
@@ -435,7 +392,7 @@ body:not(.authenticated) .auto-menu { display: none !important; }
     left: -50%;
     width: 200%;
     height: 200%;
-    background: radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.15) 0%, transparent 70%);
+    
     pointer-events: none;
     animation: glassShine 0.8s ease-out forwards;
 }
@@ -1445,33 +1402,7 @@ table .btn-danger ion-icon {
 .btn-auto-toggle.manual-mode ion-icon { color: var(--ios-danger); }
 .manual-edit { background: #fff9e6 !important; border: 2px solid #f59e0b !important; }
 
-/* ============================================
-   21. ИНДИКАТОР СТАТУСА
-   ============================================ */
 
-#connection-status {
-    user-select: none;
-    -webkit-user-select: none;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
-    transition: all 0.3s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-#connection-status:hover {
-    transform: scale(1.03);
-    background: rgba(255, 255, 255, 0.8) !important;
-    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.1) !important;
-}
-
-#connection-status:active { transform: scale(0.97); }
-
-@keyframes statusPulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.3; transform: scale(0.6); }
-}
-
-#connection-dot.pulse {
-    animation: statusPulse 1.5s ease-in-out infinite;
-}
 
 /* ============================================
    22. АВАТАР ПРОФИЛЯ (НАСТРОЙКИ)
@@ -1539,40 +1470,7 @@ body.dark-theme #profile-avatar-container:active #profile-avatar {
         inset 0 0 0 999px rgba(255, 255, 255, 0.05) !important;
 }
 
-/* ============================================
-   23. ПЛАВАЮЩАЯ КНОПКА
-   ============================================ */
 
-#fab-add {
-    animation: fabAppear 0.5s cubic-bezier(0.32, 0.72, 0, 1) forwards;
-    transform: scale(0);
-}
-
-#fab-add:hover {
-    transform: scale(1.1);
-    box-shadow: 0 6px 30px rgba(0, 122, 255, 0.5);
-}
-
-#fab-add:active { transform: scale(0.9); }
-
-@keyframes fabAppear {
-    from { transform: scale(0) rotate(45deg); opacity: 0; }
-    to { transform: scale(1) rotate(0deg); opacity: 1; }
-}
-
-@keyframes fabPulse {
-    0%, 100% { box-shadow: 0 4px 20px rgba(0, 122, 255, 0.4); }
-    50% { box-shadow: 0 4px 40px rgba(0, 122, 255, 0.6), 0 0 60px rgba(0, 122, 255, 0.2); }
-}
-
-#fab-add.pulse {
-    animation: fabPulse 2s ease-in-out infinite;
-}
-
-body:not(.authenticated) #fab-add,
-body:not(.authenticated) #fab-tooltip {
-    display: none !important;
-}
 
 /* ============================================
    24. ДОСТИЖЕНИЯ
@@ -1706,14 +1604,6 @@ body:not(.authenticated) #fab-tooltip {
         padding-bottom: 120px;
     }
 
-    .top-header {
-        margin: -12px -12px 20px -12px;
-        padding: 12px;
-        width: calc(100% + 24px);
-    }
-    .top-header h1 { font-size: 24px; gap: 8px; }
-    .header-icon { font-size: 50px; }
-
     .bottom-nav {
         bottom: 16px;
         left: 12px;
@@ -1775,8 +1665,8 @@ body:not(.authenticated) #fab-tooltip {
 }
 
 @media (max-width: 360px) {
-    body { padding: 8px; padding-bottom: 110px; }
-    .top-header { margin: -8px -8px 16px -8px; padding: 12px; width: calc(100% + 16px); }
+    body { padding: 8px; padding-bottom: 110px; 
+    margin: -8px -8px 16px -8px; padding: 12px; width: calc(100% + 16px); }
     .bottom-nav { left: 8px; right: 8px; bottom: 12px; padding: 4px 6px !important; border-radius: 16px !important; gap: 1px !important; }
     .nav-item { padding: 4px 6px !important; min-width: 36px !important; border-radius: 10px !important; }
     .nav-item ion-icon { font-size: 16px !important; }
@@ -2464,104 +2354,6 @@ body:not(.authenticated) .auto-menu { display: none !important; }
     }
 }
 
-/* ============================================
-ШАПКА v4 — НАМЕРТВО ЗАФИКСИРОВАНА
-============================================ */
-.top-header {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 12px var(--ios-spacing-md) 10px;
-    z-index: 900;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    background: rgba(248, 248, 252, 0.92);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
-    animation: none !important;
-    transform: none !important;
-}
-.top-header::after {
-    content: '';
-    position: absolute;
-    left: 0; right: 0; bottom: -1px;
-    height: 2px;
-    background: linear-gradient(90deg, rgba(255,59,48,.5), rgba(255,149,0,.5), rgba(0,122,255,.5));
-    opacity: .4;
-    pointer-events: none;
-}
-.top-header, .top-header * { animation: none !important; }
-#connection-dot.pulse { animation: statusPulse 1.5s ease-in-out infinite !important; }
-
-.header-top-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
-
-.header-titles { min-width: 0; }
-.top-header h1 {
-    display: block; font-size: 19px; font-weight: 800; letter-spacing: -0.4px;
-    line-height: 1.15; color: var(--ios-text-primary);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.header-subtitle { display: block; font-size: 12px; font-weight: 600; color: var(--ios-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.header-bottom-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; }
-.header-bottom-row #connection-status-wrapper { min-width: 0; }
-.header-bottom-row .header-logout { flex-shrink: 0; }
-
-#connection-status { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 100px; border: 1px solid rgba(0,0,0,.06); background: rgba(255,255,255,.5); font-size: 12px; font-weight: 600; cursor: pointer; }
-#connection-dot { width: 8px; height: 8px; border-radius: 50%; background: #8E8E93; flex-shrink: 0; }
-#connection-text { max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.header-logout { display: flex; align-items: center; gap: 6px; padding: 9px 14px; border: none; border-radius: 100px; background: rgba(255,59,48,.10); color: var(--ios-danger); font-size: 14px; font-weight: 700; cursor: pointer; transition: transform .2s var(--ios-spring), background .2s; box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 2px 8px rgba(255,59,48,.10); }
-.header-logout ion-icon { font-size: 18px; }
-.header-logout:active { transform: scale(.94); background: rgba(255,59,48,.18); }
-
-.header-spacer { width: 100%; margin-bottom: var(--ios-spacing-md); }
-
-@media (max-width: 480px) {
-    .top-header { gap: 8px; padding: 10px 12px 8px; }
-    .top-header h1 { font-size: 16px; }
-    .header-subtitle { font-size: 11px; }
-    .header-logo { width: 38px; height: 38px; border-radius: 10px; }
-    .header-logo ion-icon { font-size: 22px; }
-    .header-bottom-row { min-height: 30px; }
-    .header-logout span { display: none; }
-    .header-logout { padding: 10px; border-radius: 50%; }
-    #connection-text { max-width: 110px; font-size: 11px; }
-}
-@media print { .header-logout, #connection-status-wrapper { display: none !important; } }
-
-/* ============================================
-ВЫПУКЛАЯ ШАПКА (обе темы)
-============================================ */
-.top-header {
-    background: linear-gradient(180deg,
-        rgba(255, 255, 255, 0.97) 0%,
-        rgba(250, 250, 253, 0.95) 55%,
-        rgba(238, 238, 244, 0.94) 100%) !important;
-    box-shadow:
-        0 6px 24px rgba(0, 0, 0, 0.12),
-        0 2px 8px rgba(0, 0, 0, 0.08),
-        inset 0 1.5px 0 rgba(255, 255, 255, 1),
-        inset 0 -2px 0 rgba(0, 0, 0, 0.05) !important;
-}
-
-body.dark-theme .top-header {
-    background: linear-gradient(180deg,
-        rgba(46, 46, 50, 0.97) 0%,
-        rgba(34, 34, 38, 0.96) 55%,
-        rgba(24, 24, 28, 0.95) 100%) !important;
-    box-shadow:
-        0 8px 28px rgba(0, 0, 0, 0.65),
-        0 2px 10px rgba(0, 0, 0, 0.50),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.10),
-        inset 0 -2px 0 rgba(0, 0, 0, 0.55) !important;
-}
 
 /* ============================================
 ВЫПУКЛЫЕ КНОПКИ — «КУПОЛ» СО БЛИКОМ СВЕРХУ
@@ -2619,17 +2411,6 @@ body.dark-theme .top-header {
         0 1px 3px rgba(0, 0, 0, 0.08),
         inset 0 2px 2px rgba(255, 255, 255, 1),
         inset 0 -3px 6px rgba(0, 0, 0, 0.10);
-}
-
-.header-logout {
-    background:
-        radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 60%),
-        linear-gradient(180deg, #ffffff 0%, #ffe9e7 60%, #ffd8d5 100%);
-    box-shadow:
-        0 4px 10px rgba(255, 59, 48, 0.18),
-        0 1px 3px rgba(0, 0, 0, 0.08),
-        inset 0 2px 2px rgba(255, 255, 255, 1),
-        inset 0 -3px 6px rgba(160, 0, 0, 0.12);
 }
 
 .auto-menu-item {
@@ -2908,196 +2689,9 @@ h2.collapse-toggle .collapse-chevron {
     z-index: 600;
 }
 
-/* ============================================
-PREMIUM АНИМАЦИЯ ЗАГОЛОВКА
-============================================ */
-.top-header::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 50%;
-    height: 100%;
-    background: linear-gradient(90deg,
-        transparent,
-        rgba(0, 122, 255, 0.04),
-        rgba(255, 255, 255, 0.12),
-        rgba(0, 122, 255, 0.04),
-        transparent);
-    animation: headerSweep 7s ease-in-out infinite !important;
-    pointer-events: none;
-    z-index: 1;
-}
-@keyframes headerSweep {
-    0%        { left: -100%; opacity: 0; }
-    15%       { opacity: 1; }
-    85%       { opacity: 1; }
-    100%      { left: 100%; opacity: 0; }
-}
 
-@supports ((-webkit-background-clip: text) or (background-clip: text)) {
-    .top-header h1 {
-        background: linear-gradient(90deg,
-            #1a1a1a 0%,
-            #2c2c2e 20%,
-            #007AFF 40%,
-            #5AC8FA 50%,
-            #007AFF 60%,
-            #2c2c2e 80%,
-            #1a1a1a 100%);
-        background-size: 300% 100%;
-        background-position: 0% 0;
-        -webkit-background-clip: text;
-        background-clip: text;
-        -webkit-text-fill-color: transparent;
-        animation: titleMetallic 8s ease-in-out infinite !important;
-        text-shadow: 0 0 30px rgba(0, 122, 255, 0.1);
-    }
-}
-@keyframes titleMetallic {
-    0%   { background-position: 0% 0; }
-    100% { background-position: 300% 0; }
-}
 
-.top-header::after {
-    background: linear-gradient(90deg,
-        transparent 0%,
-        rgba(0, 122, 255, 0.8) 45%,
-        rgba(90, 200, 250, 1) 50%,
-        rgba(0, 122, 255, 0.8) 55%,
-        transparent 100%) !important;
-    background-size: 200% 100% !important;
-    opacity: 0.7 !important;
-    animation: brandWave 4s ease-in-out infinite !important;
-    box-shadow: 0 0 8px rgba(0, 122, 255, 0.5);
-}
-@keyframes brandWave {
-    0%   { background-position: -100% 0; }
-    100% { background-position: 200% 0; }
-}
 
-.header-subtitle {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--ios-text-secondary);
-    animation: subtitleFade 6s ease-in-out infinite !important;
-}
-.header-subtitle::before {
-    content: '';
-    display: inline-block;
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--ios-success);
-    box-shadow: 0 0 6px rgba(52, 199, 89, 0.8);
-    animation: subtitleDot 2s ease-in-out infinite !important;
-}
-@keyframes subtitleFade {
-    0%, 100% { opacity: 1; color: var(--ios-text-secondary); }
-    50%      { opacity: 0.85; color: var(--ios-accent); }
-}
-@keyframes subtitleDot {
-    0%, 100% { transform: scale(1); opacity: 1; }
-    50%      { transform: scale(1.4); opacity: 0.6; }
-}
-
-.top-header h1 {
-    animation: titleIn 1s cubic-bezier(0.32, 0.72, 0, 1) both,
-               titleMetallic 8s ease-in-out 1s infinite !important;
-}
-@keyframes titleIn {
-    from {
-        opacity: 0;
-        transform: translateY(8px);
-        filter: blur(4px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-        filter: blur(0);
-    }
-}
-
-@media (hover: hover) {
-    .top-header:hover {
-        box-shadow: 0 12px 44px rgba(0, 122, 255, 0.08) !important;
-    }
-    .top-header:hover h1 {
-        filter: brightness(1.08);
-        transition: filter 0.3s;
-    }
-    .top-header:hover .header-logo {
-        animation-play-state: paused;
-        transform: scale(1.05) translateY(-1px);
-        transition: transform 0.3s var(--ios-spring);
-    }
-}
-
-@media (max-width: 380px) {
-    .top-header::before { animation-duration: 12s !important; }
-    .header-logo::before { animation: none !important; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .top-header::before,
-    .header-logo,
-    .header-logo::before,
-    .header-logo::after,
-    .header-logo ion-icon,
-    .top-header h1,
-    .top-header::after,
-    .header-subtitle,
-    .header-subtitle::before {
-        animation: none !important;
-    }
-}
-
-.header-subtitle::before {
-    display: none !important;
-}
-
-.header-subtitle {
-    padding-left: 14px;
-    background-image:
-        radial-gradient(circle, rgba(52, 199, 89, 0.30) 0 4.5px, transparent 5.5px),
-        radial-gradient(circle, #34C759 0 2.5px, transparent 3.5px);
-    background-repeat: no-repeat, no-repeat;
-    background-position: left center, left center;
-    background-size: 11px 11px, 7px 7px;
-}
-
-/* ============================================
-iOS-СЛАЙДЕР ТЕМЫ
-============================================ */
-.header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.theme-switch { position: relative; display: inline-block; width: 51px; height: 31px; flex-shrink: 0; }
-.theme-switch input {
-    position: absolute; opacity: 0; width: 100%; height: 100%;
-    margin: 0; cursor: pointer; z-index: 3;
-}
-.theme-switch-track {
-    position: absolute; inset: 0;
-    border-radius: 100px;
-    background: rgba(120, 120, 128, 0.32);
-    transition: background 0.3s;
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 0 7px;
-}
-.theme-switch-track .switch-icon { font-size: 14px; }
-.switch-icon.sun { color: #FFD60A; }
-.switch-icon.moon { color: #F2F2F7; }
-.theme-switch-thumb {
-    position: absolute; top: 2px; left: 2px;
-    width: 27px; height: 27px; border-radius: 50%;
-    background: #FFFFFF;
-    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3), 0 1px 1px rgba(0, 0, 0, 0.16);
-    transition: transform 0.3s var(--ios-spring);
-    z-index: 2;
-}
-.theme-switch input:checked + .theme-switch-track { background: #30D158; }
-.theme-switch input:checked + .theme-switch-track .theme-switch-thumb { transform: translateX(20px); }
 
 /* ############ ТЁМНАЯ ТЕМА ############ */
 
@@ -3446,123 +3040,9 @@ body.dark-theme [style*="rgb(255, 255, 255)"] * {
     }
 }
 
-/* ============================================
-ДЕТАЛЬНАЯ СТАТИСТИКА (перенесено в home-tab.css)
-============================================ */
-/* Правила #tab-home .ds-cell перенесены в css/home-tab.css */
 
-/* ============================================
-СВЕТЛАЯ ТЕМА: верхние карточки метрик (перенесено в home-tab.css)
-============================================ */
-/* Правила #tab-home .stat-card перенесены в css/home-tab.css */
 
-/* ============================================
-ВЫПУКЛАЯ ШАПКА — УСИЛЕННАЯ
-============================================ */
-header.top-header {
-    background: linear-gradient(180deg,
-            #ffffff 0%, #f4f4f8 60%, #e2e2ea 100%) !important;
-    box-shadow:
-        0 12px 32px rgba(0, 0, 0, 0.20),
-        0 4px 12px rgba(0, 0, 0, 0.12),
-        inset 0 2px 0 #ffffff,
-        inset 0 -3px 0 rgba(0, 0, 0, 0.08) !important;
-}
-
-body.dark-theme header.top-header {
-    background: linear-gradient(180deg,
-            #333338 0%, #232327 60%, #131316 100%) !important;
-    box-shadow:
-        0 14px 36px rgba(0, 0, 0, 0.75),
-        0 4px 14px rgba(0, 0, 0, 0.60),
-        inset 0 2px 0 rgba(255, 255, 255, 0.14),
-        inset 0 -3px 0 rgba(0, 0, 0, 0.70) !important;
-}
-
-header.top-header h1 {
-    filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.95))
-            drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.18)) !important;
-}
-
-body.dark-theme header.top-header h1 {
-    filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, 0.90))
-            drop-shadow(0 -1px 0 rgba(255, 255, 255, 0.10)) !important;
-}
-
-/* ============================================
-ЕДИНЫЙ СТИЛЬ КНОПОК ШАПКИ
-============================================ */
-.header-settings,
-.header-logout {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: linear-gradient(180deg, #ffffff 0%, #f0f0f5 100%) !important;
-    border: 1px solid rgba(0, 0, 0, 0.08) !important;
-    box-shadow:
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
-        inset 0 -1.5px 0 rgba(0, 0, 0, 0.06),
-        0 2px 8px rgba(0, 0, 0, 0.10) !important;
-}
-.theme-switch-track {
-    background: linear-gradient(180deg, #ffffff 0%, #f0f0f5 100%) !important;
-    border: 1px solid rgba(0, 0, 0, 0.08) !important;
-    box-shadow:
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
-        inset 0 -1.5px 0 rgba(0, 0, 0, 0.06),
-        0 2px 8px rgba(0, 0, 0, 0.10) !important;
-}
-
-.header-settings ion-icon { color: #8E8E93; }
-.header-settings.active ion-icon { color: var(--ios-accent); }
-.header-logout ion-icon { color: #FF3B30 !important; }
-
-.theme-switch input:checked + .theme-switch-track {
-    background: linear-gradient(180deg, #32D74B 0%, #28A745 100%) !important;
-    border-color: rgba(0, 0, 0, 0.10) !important;
-}
-
-body.dark-theme .header-settings,
-body.dark-theme .header-logout {
-    background: linear-gradient(180deg, #3A3A3E 0%, #2A2A2E 100%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.10) !important;
-    box-shadow:
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.08),
-        inset 0 -1.5px 0 rgba(0, 0, 0, 0.45),
-        0 2px 8px rgba(0, 0, 0, 0.40) !important;
-}
-body.dark-theme .theme-switch-track {
-    background: linear-gradient(180deg, #3A3A3E 0%, #2A2A2E 100%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.10) !important;
-    box-shadow:
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.08),
-        inset 0 -1.5px 0 rgba(0, 0, 0, 0.45),
-        0 2px 8px rgba(0, 0, 0, 0.40) !important;
-}
-body.dark-theme .header-settings ion-icon { color: rgba(235, 235, 245, 0.60); }
-body.dark-theme .header-settings.active ion-icon { color: #0A84FF; }
-body.dark-theme .header-logout ion-icon { color: #FF6961 !important; }
-body.dark-theme .theme-switch input:checked + .theme-switch-track {
-    background: linear-gradient(180deg, #32D74B 0%, #28A745 100%) !important;
-    border-color: rgba(0, 0, 0, 0.20) !important;
-}
-
-.theme-switch-thumb {
-    background: #FFFFFF !important;
-    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.30), 0 1px 1px rgba(0, 0, 0, 0.16) !important;
-}
-.header-settings.active {
-    border-color: rgba(0, 122, 255, 0.40) !important;
-    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15),
-                inset 0 1.5px 0 rgba(255, 255, 255, 0.95) !important;
-}
-body.dark-theme .header-settings.active {
-    border-color: rgba(10, 132, 255, 0.45) !important;
-    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.20),
-                inset 0 1.5px 0 rgba(255, 255, 255, 0.08) !important;
-}
-
-/* ============================================
+/* =====================================
 «ЧТО МЕНЯЛОСЬ?» — СВОРАЧИВАЕМАЯ СЕКЦИЯ
 ============================================ */
 .chg-collapse-header {
@@ -3612,72 +3092,7 @@ body.dark-theme .header-settings.active {
     transform: none !important;
 }
 
-/* ============================================
-КНОПКИ ШАПКИ v6: ПЛОСКИЙ ВЫРЕЗ
-============================================ */
-.header-settings,
-.header-logout {
-    width: 40px !important;
-    height: 40px !important;
-    border-radius: 50% !important;
-}
-.theme-toggle-btn {
-    width: 58px !important;
-    height: 40px !important;
-    border-radius: 100px !important;
-}
 
-.header-settings,
-.header-logout,
-.theme-toggle-btn {
-    background: transparent !important;
-    border: none !important;
-    box-shadow:
-        inset 0 0 0 2px rgba(0, 0, 0, 0.16),
-        0 1px 0 rgba(255, 255, 255, 0.95) !important;
-}
-
-body.dark-theme .header-settings,
-body.dark-theme .header-logout,
-body.dark-theme .theme-toggle-btn {
-    background: transparent !important;
-    border: none !important;
-    box-shadow:
-        inset 0 0 0 2px rgba(0, 0, 0, 0.85),
-        0 1px 0 rgba(255, 255, 255, 0.14) !important;
-}
-
-.header-settings:active,
-.header-logout:active,
-.theme-toggle-btn:active {
-    background: rgba(0, 0, 0, 0.05) !important;
-    transform: none !important;
-}
-body.dark-theme .header-settings:active,
-body.dark-theme .header-logout:active,
-body.dark-theme .theme-toggle-btn:active {
-    background: rgba(255, 255, 255, 0.06) !important;
-}
-
-.header-settings.active {
-    box-shadow:
-        inset 0 0 0 2px rgba(0, 122, 255, 0.55),
-        0 1px 0 rgba(255, 255, 255, 0.95) !important;
-}
-body.dark-theme .header-settings.active {
-    box-shadow:
-        inset 0 0 0 2px rgba(10, 132, 255, 0.65),
-        0 1px 0 rgba(255, 255, 255, 0.14) !important;
-}
-
-.theme-toggle-btn .tt-sun {
-    filter: drop-shadow(0 0 5px rgba(255, 149, 0, 0.9))
-            drop-shadow(0 0 12px rgba(255, 200, 0, 0.5)) !important;
-}
-body.dark-theme .theme-toggle-btn .tt-moon {
-    filter: drop-shadow(0 0 5px rgba(170, 200, 255, 0.95))
-            drop-shadow(0 0 14px rgba(140, 170, 255, 0.6)) !important;
-}
 
 /* ============================================
 ВСЕ КНОПКИ: ПЛОСКИЕ С ПРОРЕЗЬЮ
@@ -4207,6 +3622,11 @@ body.dark-theme .hint-text[style*="color: var(--ios-danger)"] {
     white-space: nowrap;
 }
 .rcm ion-icon { font-size: 15px; color: var(--ios-text-tertiary); }
+
+.rcm-oph {
+    border-color: rgba(175, 82, 222, 0.45) !important;
+    color: var(--ios-purple, #AF52DE) !important;
+}
 
 /* ============================================
 ФИНАНСОВЫЙ БЛОК
@@ -5567,4 +4987,179 @@ body:not(.dark-theme) .cp-settings-modal .btn .asm-icon-badge.asm-icon-orange { 
     display: none !important;
     visibility: hidden !important;
     pointer-events: none !important;
+}
+
+
+/* ===== Компактные фильтры истории (сегментированный вид) ===== */
+.filters-seg {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;          /* одинаковая высота всех элементов */
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.fs-cell          { flex: 1 1 140px; min-width: 0; }
+.fs-cell-year     { flex: 0 0 110px; }
+
+/* iOS-селект внутри ячейки: select скрыт — стилизуем display-кнопку */
+.fs-cell .ios-select-wrap        { width: 100%; }
+.fs-cell .ios-select-display {
+    width: 100%;
+    height: 44px;
+    box-sizing: border-box;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1px solid #C6C6C8;
+    background: #FFFFFF;
+    color: #1C1C1E;
+    font-size: 14px;
+    font-weight: 500;
+    justify-content: space-between;
+}
+
+/* Подсветка активного селекта при раскрытии меню */
+.fs-cell .ios-select-wrap.open .ios-select-display {
+    border-color: #007AFF;
+}
+
+/* Кнопка «Показать всё» — иконка-пилюля */
+.fs-btn-all {
+    flex: 0 0 auto;
+    height: 44px;
+    min-width: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid #C6C6C8;
+    background: #FFFFFF;
+    color: #007AFF;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background .15s, transform .1s;
+}
+.fs-btn-all:active { transform: scale(.96); }
+
+/* ===== Тёмная тема ===== */
+body.dark-theme .fs-cell .ios-select-display {
+    border-color: #38383A;
+    background: #1C1C1E;           /* тот же фон, что у карточек — без подсветок */
+    color: #FFFFFF;
+}
+body.dark-theme .fs-cell .ios-select-wrap.open .ios-select-display {
+    border-color: #0A84FF;
+}
+body.dark-theme .fs-btn-all {
+    border-color: #38383A;
+    background: #1C1C1E;
+    color: #0A84FF;
+}
+
+/* ============================================
+   УБИВАЕМ БАГ SCROLLHEIGHT (ФИНАЛ)
+   ============================================ */
+
+/* 1. Убираем фантомную высоту у вкладки и контейнера */
+#tab-repair, 
+main.tabs-container, 
+#main-content {
+    overflow: hidden !important; /* Убираем скролл внутри */
+    height: auto !important;     /* Растягиваем по контенту */
+    max-height: none !important; 
+}
+
+/* 2. Переносим скролл на body (но с ограничением) */
+body {
+    overflow-y: auto !important;
+    height: auto !important;
+}
+
+html {
+    height: auto !important;
+    overflow-y: auto !important;
+}
+
+/* 3. Убираем отступ 120px у карточки, если он создает лишнюю пустоту */
+/* Вместо этого даем отступ самому низу контейнера */
+.tab-content.active {
+    padding-bottom: 120px !important;
+}
+
+.card:last-child {
+    margin-bottom: 0 !important; /* Убираем 120px у карточки */
+}
+
+/* ============================================
+   ФИНАЛЬНЫЙ ФИКС ЦВЕТОВ КРАЕВ (СВЕТЛАЯ / ТЕМНАЯ)
+   ============================================ */
+
+/* 1. Светлая тема (по умолчанию) */
+html {
+    background-color: #F2F2F7 !important; /* Светло-серый цвет краев */
+}
+
+body:not(.dark-theme) {
+    background-color: #F2F2F7 !important; /* Тот же цвет для body */
+}
+
+/* 2. Темная тема */
+html.dark-theme,
+html:has(body.dark-theme) {
+    background-color: #000000 !important; /* Чистый черный для темной темы */
+}
+
+body.dark-theme {
+    background-color: #000000 !important;
+}
+
+/* 3. Контейнер всегда прозрачный (чтобы не перекрывать края) */
+.container,
+.tab-content {
+    background-color: transparent !important;
+    background-image: none !important;
+}
+
+/* 4. Убираем частицы (они создавали артефакты) */
+.particle {
+    display: none !important;
+}
+
+/* 5. Убираем маски (если где-то остались) */
+.container {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+}
+
+/* ============================================
+   ПЛАШКА ВЕРСИИ ПРИЛОЖЕНИЯ
+   ============================================ */
+.app-version-badge {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    background: rgba(142, 142, 147, 0.15);
+    color: var(--ios-text-tertiary);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 20px;
+    z-index: 9999; /* Поверх контента, но под модалками (у них 10000+) */
+    pointer-events: none; /* Плашка не перехватывает клики */
+    user-select: none;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    transition: opacity 0.3s ease;
+    opacity: 0; /* Скрыта до инициализации */
+}
+
+.app-version-badge.visible {
+    opacity: 1; /* Плавно появляется после загрузки версии */
+}
+
+/* Темная тема */
+body.dark-theme .app-version-badge {
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(235, 235, 245, 0.5);
 }

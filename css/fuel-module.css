@@ -1487,26 +1487,37 @@ body.dark-theme .fuel-modal-footer .btn-success:active {
 }
 
 /* ============================================
-   СКРЫТЫЕ МОДАЛКИ НЕ ЗАНIMAЮТ МЕСТО И НЕ ВЛИЯЮТ НА СКРОЛЛ
+   СКРЫТЫЕ МОДАЛКИ НЕ ЗАНИМАЮТ МЕСТО
    ============================================ */
+
+/* Скрытые модалки — display:none, не занимают место */
 .fuel-modal-overlay:not(.visible),
-.entry-modal-overlay:not(.visible) {
-    visibility: hidden;          /* полностью убирает из «зрения» браузера */
-    pointer-events: none;
-}
-.fuel-modal-overlay.visible,
-.entry-modal-overlay.visible {
-    visibility: visible;
+.entry-modal-overlay:not(.visible),
+#repair-modal-overlay:not(.visible) {
+    display: none !important;
 }
 
-/* Гарантия, что оверлей всегда от экрана, а не от transformed-родителя */
-.fuel-modal-overlay,
-.entry-modal-overlay {
+/* Видимые модалки */
+.fuel-modal-overlay.visible,
+.entry-modal-overlay.visible,
+#repair-modal-overlay.visible {
+    display: flex !important;
     position: fixed !important;
     inset: 0 !important;
-    height: 100dvh;              /* dvh вместо vh — корректно на мобильных */
-    max-height: 100dvh;
-    overflow: hidden;            /* ничего не вылезает за экран */
+    z-index: 10000 !important;
+}
+
+/* Модалка не должна растекаться больше экрана */
+.fuel-modal,
+.entry-modal {
+    max-height: 94vh;
+    overflow: hidden;
+}
+
+.fuel-modal-body,
+.entry-modal-body {
+    max-height: calc(94vh - 130px);
+    overflow-y: auto;
 }
 
 /* Модалка не должна растекаться больше экрана */

@@ -531,3 +531,35 @@ body.dark-theme .auth-tab.active {
         font-size: 15px;
     }
 }
+
+/* Кнопка выхода в профиле (Тёмная тема, скруглённая) */
+.settings-logout-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 14px;
+    background-color: #2c2c2e; /* Единый тёмный фон */
+    color: #ff453a; /* Приглушённый красный для действия "Выход" */
+    border: 1px solid #3a3a3c;
+    border-radius: 12px; /* Скруглённые углы */
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.1s ease;
+    outline: none;
+    gap: 8px;
+    -webkit-tap-highlight-color: transparent; /* Убирает синюю подсветку при тапе на Android */
+}
+
+.settings-logout-btn:active {
+    background-color: #3a3a3c; /* Лёгкий, спокойный отклик на нажатие */
+    transform: scale(0.98); /* Микро-анимация нажатия для ощущения "нативности" в APK */
+}
+
+.settings-logout-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
