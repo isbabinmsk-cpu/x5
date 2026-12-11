@@ -34,6 +34,7 @@
     <!-- Стили -->
     <link rel="stylesheet" href="css/auth.css">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/header.css">
     <link rel="stylesheet" href="css/fuel-module.css">
     <link rel="stylesheet" href="css/repair-module.css">
     <link rel="stylesheet" href="css/vehicle-module.css">
@@ -71,27 +72,29 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
     <!-- ⚠️ ПОРЯДОК: auth-module ПОСЛЕ firebase-config, script.js с defer -->
-    <script src="auth-module.js?v=1.0.3"></script>
+    <script src="auth-module.js?v=1.0.5"></script>
 
-    <script src="script.js?v=2.9.981" defer></script>
+    <script src="script.js?v=2.92.0" defer></script>
 
     <!-- Модули -->
     <script 
-        src="home-module.js?v=1.0.7"></script>
+            src="home-module.js?v=1.0.9"></script>
     <script 
-        src="vehicle-module.js?v=1.1.3"></script>
+        src="vehicle-module.js?v=1.1.5"></script>
     <script 
-        src="repair-module.js?v=1.2.0"></script>
+        src="repair-module.js?v=1.2.2"></script>
     <script 
-        src="fuel-module.js?v=1.1.4"></script>
+        src="fuel-module.js?v=1.1.6"></script>
     <script 
-        src="entry-module.js?v=1.1.2"></script>
+        src="tariff-module.js?v=1.0.2"></script>   
     <script 
-        src="shift-module.js?v=1.1.6"></script>
+        src="entry-module.js?v=1.1.4"></script>
     <script 
-        src="backup-module.js?v=1.1.1"></script>
+        src="shift-module.js?v=1.1.8"></script>
     <script 
-        src="control-center.js?v=1.0.6"></script>
+        src="backup-module.js?v=1.1.3"></script>
+    <script 
+        src="control-center.js?v=1.0.8"></script>
 </head>
 <body>
 
@@ -207,28 +210,12 @@
 
 <div class="container">
 
-<header class="top-header">
-    <div class="header-top-row">
-        <div class="header-logo">
-            <img src="img/logo.PNG" alt="Логотип" class="header-logo-img">
-        </div>
-        <div class="header-titles">
-            <h1>Журнал работы водителя</h1>
-        </div>
-    </div>
-
-    <div class="header-bottom-row">
-        <button id="logout-btn" class="header-logout">
-            <ion-icon name="log-out-outline"></ion-icon>
-        </button>
-    </div>
-</header>
-<div class="header-spacer" id="header-spacer"></div>
-
     <main id="main-content" class="tabs-container">
 
 <!-- Вкладка: Главная -->
 <div id="tab-home" class="tab-content active">
+    
+
 
 <!-- 1. HERO-СЕКЦИЯ (Финансовый итог месяца) -->
 <div class="card dash-hero-card">
@@ -353,6 +340,7 @@
 
 <!-- Вкладка: Аналитика -->
 <div id="tab-analytics" class="tab-content">
+
 
     <div class="card" style="margin-bottom: 12px;">
         <div class="repair-filters">
@@ -561,34 +549,26 @@
 
 <!-- Вкладка: История -->
 <div id="tab-history" class="tab-content">
+
     <div class="card glass-heavy">
         <h2><ion-icon name="clipboard-outline" class="section-icon"></ion-icon> История записей</h2>
 
-        <div class="filters" style="margin-bottom: 16px;">
-            <div class="form-group" style="flex: 1; min-width: 140px;">
-                <label><ion-icon name="calendar-outline"></ion-icon> Месяц</label>
-                <select id="history-month" onchange="filterHistoryByMonth()">
-                    <option value="1">Январь</option><option value="2">Февраль</option><option value="3">Март</option>
-                    <option value="4">Апрель</option><option value="5">Май</option><option value="6">Июнь</option>
-                    <option value="7">Июль</option><option value="8">Август</option><option value="9">Сентябрь</option>
-                    <option value="10">Октябрь</option><option value="11">Ноябрь</option><option value="12">Декабрь</option>
-                </select>
-            </div>
-            <div class="form-group" style="flex: 1; min-width: 120px;">
-                <label><ion-icon name="calendar-number-outline"></ion-icon> Год</label>
-                <select id="history-year" onchange="filterHistoryByMonth()"></select>
-            </div>
-            <div class="form-group" style="flex: 0; min-width: auto; align-self: flex-end;">
-                <button class="btn btn-primary" onclick="filterHistoryByMonth()" style="padding: 12px 20px;">
-                    <ion-icon name="search-outline"></ion-icon> Показать
-                </button>
-            </div>
-            <div class="form-group" style="flex: 0; min-width: auto; align-self: flex-end;">
-                <button class="btn btn-secondary" onclick="showAllHistory()" style="padding: 12px 20px;">
-                    <ion-icon name="infinite-outline"></ion-icon> Показать всё
-                </button>
-            </div>
-        </div>
+       <div class="filters-seg">
+    <div class="fs-cell">
+        <select id="history-month" onchange="filterHistoryByMonth()">
+            <option value="1">Январь</option><option value="2">Февраль</option><option value="3">Март</option>
+            <option value="4">Апрель</option><option value="5">Май</option><option value="6">Июнь</option>
+            <option value="7">Июль</option><option value="8">Август</option><option value="9">Сентябрь</option>
+            <option value="10">Октябрь</option><option value="11">Ноябрь</option><option value="12">Декабрь</option>
+        </select>
+    </div>
+    <div class="fs-cell fs-cell-year">
+        <select id="history-year" onchange="filterHistoryByMonth()"></select>
+    </div>
+    <button class="fs-btn-all" onclick="showAllHistory()" title="Показать всё">
+        <ion-icon name="infinite-outline"></ion-icon>
+    </button>
+</div>
 
         <div class="view-mode-toggle">
             <button class="vmt-btn active" id="vmt-table" onclick="setViewMode('table')" title="Таблица">
@@ -599,7 +579,7 @@
             </button>
         </div>
 
-        <div id="history-info" style="margin-bottom: 12px; font-size: 13px; color: var(--ios-text-tertiary); text-align: center;">Загрузка...</div>
+       
 
         <div class="table-container" style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
             <table style="min-width: 1800px;">
@@ -1256,9 +1236,9 @@
      ============================================ -->
 <div id="tab-settings" class="fuel-modal-overlay" style="display: none; z-index: 10000;">
     <div class="fuel-modal" style="max-width: 600px;">
-
+        
         <div class="fuel-modal-handle"></div>
-
+        
         <!-- Шапка -->
         <div class="fuel-modal-header settings-modal-header">
             <span class="asm-icon-badge asm-icon-blue asm-icon-lg"><ion-icon name="settings-outline"></ion-icon></span>
@@ -1267,25 +1247,34 @@
                 <ion-icon name="close-outline"></ion-icon>
             </button>
         </div>
-
+        
         <div class="fuel-modal-body">
-
+            
             <!-- ПРОФИЛЬ (без аккордеона, аватар центрирован) -->
             <div class="settings-card settings-card-profile">
                 <div class="settings-card-body">
+                    <!-- Аватар -->
                     <div style="position: relative; display: block; margin: 0 auto 12px auto; width: 100px; cursor: pointer;" id="profile-avatar-container" onclick="document.getElementById('avatar-input').click()">
-                        <div id="profile-avatar" style="width: 100px; height: 100px; border-radius: 50%; background: var(--ios-accent-light); display: flex; align-items: center; justify-content: center; border: 3px solid var(--ios-accent); overflow: hidden; position: relative;">
-                            <ion-icon name="person-circle-outline" id="avatar-icon" style="font-size: 48px; color: var(--ios-accent);"></ion-icon>
+                        <div id="profile-avatar" style="width: 100px; height: 100px; border-radius: 50%; background: #2c2c2e; display: flex; align-items: center; justify-content: center; border: 2px solid #3a3a3c; overflow: hidden; position: relative;">
+                            <ion-icon name="person-circle-outline" id="avatar-icon" style="font-size: 48px; color: #8e8e93;"></ion-icon>
                             <img id="avatar-image" src="" alt="Фото" style="display: none; width: 100%; height: 100%; object-fit: cover;">
                         </div>
                         <input type="file" id="avatar-input" accept="image/*" style="display: none;" onchange="uploadAvatar(event)">
                     </div>
-                    <h2 id="profile-name" style="font-size: 20px; margin-bottom: 4px;">Загрузка...</h2>
-                    <p style="color: var(--ios-text-tertiary); font-size: 14px; margin: 0;" id="profile-email">email@example.com</p>
+                    
+                    <!-- Имя и Email -->
+                    <h2 id="profile-name" style="font-size: 20px; margin-bottom: 4px; text-align: center; color: #ffffff;">Загрузка...</h2>
+                    <p style="color: #8e8e93; font-size: 14px; margin: 0 0 20px 0; text-align: center;" id="profile-email">email@example.com</p>
+                    
+                    <!-- КНОПКА ВЫХОДА (с id="logout-btn", который подхватит auth-module.js) -->
+                    <button id="logout-btn" class="settings-logout-btn" type="button">
+                        <ion-icon name="log-out-outline" style="font-size: 20px;"></ion-icon>
+                        <span>Выйти из аккаунта</span>
+                    </button>
                 </div>
             </div>
-
-            <!-- ТАРИФЫ, МАССОВЫЕ ДЕЙСТВИЯ И ИСТОРИЯ (ОБЪЕДИНЁННЫЙ АККОРДЕОН) -->
+            
+            <!-- ТАРИФЫ, МАССОВЫЕ ДЕЙСТВИЯ И ИСТОРИЯ (МУЛЬТИ-СЕРВИС) -->
             <div class="settings-card">
                 <h2 class="settings-accordion-header" onclick="toggleSettingsSection(this)">
                     <span class="asm-icon-badge asm-icon-yellow asm-icon-sm"><ion-icon name="pricetag-outline"></ion-icon></span>
@@ -1293,50 +1282,132 @@
                     <span class="asm-icon-badge asm-icon-blue asm-icon-sm settings-chevron"><ion-icon name="chevron-down-outline"></ion-icon></span>
                 </h2>
                 <div class="settings-card-body">
-
-                    <!-- 1. Форма добавления тарифа -->
-                    <p class="tariff-info" style="margin-top: 0;">Тарифы применяются с указанной даты.</p>
-                    <form id="tariff-form" class="tariff-form" onsubmit="saveTariff(event)">
-                        <div class="form-row">
-                            <div class="form-group"><label>Дата вступления в силу *</label><input type="date" id="tariff-date" required></div>
-                            <div class="form-group"><label>Забор (₽/шт)</label><input type="number" id="tariff-pickup" step="0.01" min="0" required></div>
-                            <div class="form-group"><label>Выдача (₽/шт)</label><input type="number" id="tariff-delivery" step="0.01" min="0" required></div>
-                            <div class="form-group"><label>Км (₽/км)</label><input type="number" id="tariff-km" step="0.01" min="0" required></div>
-                            <div class="form-group"><label>Вес (₽/кг)</label><input type="number" id="tariff-weight" step="0.01" min="0" required></div>
-                        </div>
-                        <div class="form-actions" style="margin-top: 12px;">
-                            <button type="submit" class="btn btn-success" style="width: 100%;">
-                                <span class="asm-icon-badge asm-icon-green asm-icon-xs"><ion-icon name="checkmark-circle-outline"></ion-icon></span>
-                                Добавить тариф
-                            </button>
-                        </div>
-                    </form>
-
-                    <!-- Разделитель -->
-                    <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--ios-border, rgba(0,0,0,0.08));">
-                        <h3 style="font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ios-text-tertiary, #8E8E93); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
-                            <span class="asm-icon-badge asm-icon-blue asm-icon-xs"><ion-icon name="options-outline"></ion-icon></span>
-                            Массовые действия
-                        </h3>
-                        <button class="btn btn-primary" onclick="recalculateAllTariffs()" style="width: 100%; margin-bottom: 8px;">
-                            <span class="asm-icon-badge asm-icon-blue asm-icon-xs"><ion-icon name="refresh-outline"></ion-icon></span>
-                            Пересчитать по тарифам
-                        </button>
-                        <p class="hint-text" style="text-align: center; font-size: 12px; color: var(--ios-text-tertiary); margin: 0;">Обновит суммы выплат во всех записях.</p>
-                    </div>
-
-                    <!-- Разделитель -->
-                    <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--ios-border, rgba(0,0,0,0.08));">
+                    
+                    <!-- ===== 1. КНОПКА ДОБАВЛЕНИЯ ТАРИФА (форма вынесена в модалку #tariff-modal) ===== -->
+                    <p class="tariff-info" style="margin-top: 0;">Тарифы применяются с указанной даты. У каждого сервиса своя история тарифов.</p>
+                    <button type="button" id="btn-add-tariff" class="btn btn-primary" onclick="openTariffModal()" style="width: 100%; margin-bottom: 8px;">
+                        <span class="asm-icon-badge asm-icon-green asm-icon-xs"><ion-icon name="add-circle-outline"></ion-icon></span>
+                        Добавить тариф
+                    </button>
+                    
+                    <!-- ===== 2. 
+                    
+                    <!-- ===== 3. ИСТОРИЯ ТАРИФОВ С ФИЛЬТРОМ ===== -->
+                    <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--ios-border, rgba(255,255,255,0.08));">
                         <h3 style="font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ios-text-tertiary, #8E8E93); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
                             <span class="asm-icon-badge asm-icon-purple asm-icon-xs"><ion-icon name="time-outline"></ion-icon></span>
                             История тарифов
                         </h3>
+                        
+                        <!-- Фильтр по сервису -->
+                        <div class="form-group" style="margin-bottom: 12px;">
+                            <select id="tariff-service-filter" onchange="renderTariffs()">
+                                <option value="all">🌐 Все сервисы</option>
+                                <option value="x5">🟠 X5 Доставка</option>
+                                <option value="yandex">🟡 Яндекс Еда</option>
+                                <option value="deliveryClub">🔵 Delivery Club</option>
+                                <option value="samokat">🔴 Самокат</option>
+                                <option value="ozon">🔷 Ozon Fresh</option>
+                                <option value="wildberries">🟣 Wildberries</option>
+                                <option value="custom">⚪ Другой</option>
+                            </select>
+                        </div>
+                        
                         <div id="tariffs-list" class="tariffs-list"></div>
                     </div>
-
+                    
                 </div>
             </div>
+            
+            <!-- ============================================
+                 FIX: ширина карточек тарифов и модалки тарифа
+                 Переопределяет стили приложения через !important
+                 ============================================ -->
+            <style id="tariff-width-fix">
+                /* ---------- Модалка тарифа: не шире экрана ---------- */
+                #tariff-modal {
+                    padding: 12px !important;
+                    box-sizing: border-box;
+                }
+                #tariff-modal .fuel-modal {
+                    width: 100% !important;
+                    max-width: min(520px, calc(100vw - 24px)) !important;
+                    box-sizing: border-box;
+                }
+                #tariff-modal .fuel-modal-body {
+                    box-sizing: border-box;
+                    overflow-x: hidden;
+                }
+                #tariff-modal .form-row {
+                    display: flex !important;
+                    flex-wrap: wrap !important;
+                    gap: 10px;
+                }
+                #tariff-modal .form-row .form-group {
+                    flex: 1 1 calc(50% - 5px) !important;
+                    min-width: 140px !important;
+                    box-sizing: border-box;
+                }
+                #tariff-modal input,
+                #tariff-modal select {
+                    width: 100% !important;
+                    min-width: 0 !important;
+                    box-sizing: border-box;
+                }
+                #tariff-modal .form-actions {
+                    flex-wrap: wrap !important;
+                }
 
+                /* ---------- Карточки истории в настройках ---------- */
+                #tariffs-list .tariff-item {
+                    box-sizing: border-box;
+                    overflow: hidden;
+                }
+                #tariffs-list .tariff-item > div:first-child {
+                    flex-wrap: wrap !important;
+                    gap: 6px;
+                    min-width: 0;
+                }
+                #tariffs-list .tariff-date {
+                    flex-wrap: wrap !important;
+                    min-width: 0;
+                    margin-left: auto;
+                }
+                #tariffs-list .tariff-date > span,
+                #tariffs-list .tariff-date ion-icon {
+                    flex: 0 0 auto;
+                    white-space: nowrap;
+                }
+                #tariffs-list .tariff-values {
+                    display: flex !important;
+                    flex-wrap: wrap !important;
+                    gap: 8px !important;
+                }
+                #tariffs-list .tariff-values > span {
+                    flex: 0 0 auto !important;
+                    display: inline-flex !important;
+                    width: auto !important;
+                    min-width: 0 !important;
+                    padding: 7px 12px !important;
+                    font-size: 13px !important;
+                    line-height: 1.2 !important;
+                    background: rgba(255,255,255,0.05) !important;
+                    border: 1px solid rgba(255,255,255,0.08) !important;
+                    border-radius: 10px !important;
+                    white-space: nowrap;
+                }
+                #tariffs-list .tariff-values > span ion-icon {
+                    font-size: 15px !important;
+                    flex: 0 0 auto;
+                }
+                #tariffs-list .tariff-actions {
+                    flex-wrap: wrap !important;
+                }
+                #tab-settings .fuel-modal-body {
+                    overflow-x: hidden;
+                }
+            </style>
+            
             <!-- АВТОМОБИЛИ (аккордеон) -->
             <div class="settings-card">
                 <h2 class="settings-accordion-header" onclick="toggleSettingsSection(this)">
@@ -1366,7 +1437,7 @@
                     <div id="vehicle-list" class="vehicle-list-container" style="margin-top: 16px;"></div>
                 </div>
             </div>
-
+            
             <!-- БЭКАП (аккордеон) -->
             <div class="settings-card">
                 <h2 class="settings-accordion-header" onclick="toggleSettingsSection(this)">
@@ -1399,11 +1470,111 @@
                     </div>
                 </div>
             </div>
-
+            
         </div>
+    </div>
+</div>
 
-
-
+<!-- ============================================
+     МОДАЛЬНОЕ ОКНО: ФОРМА ТАРИФА (v4.3)
+     z-index 11000 — поверх настроек (10000)
+     ВАЖНО: только ОДИН такой блок на странице!
+     ============================================ -->
+<div id="tariff-modal" class="fuel-modal-overlay" style="display: none; z-index: 11000;" onclick="if(event.target===this)closeTariffModal()">
+    <div class="fuel-modal" style="max-width: 520px;">
+        
+        <div class="fuel-modal-handle"></div>
+        
+        <div class="fuel-modal-header">
+            <span class="asm-icon-badge asm-icon-yellow asm-icon-lg"><ion-icon name="pricetag-outline"></ion-icon></span>
+            <h3 id="tariff-modal-title">Новый тариф</h3>
+            <button type="button" class="fuel-modal-close" onclick="closeTariffModal()" aria-label="Закрыть">
+                <ion-icon name="close-outline"></ion-icon>
+            </button>
+        </div>
+        
+        <div class="fuel-modal-body">
+            <form id="tariff-form" class="tariff-form" style="background: transparent; box-shadow: none; padding: 0; border: none;">
+                
+                <!-- Скрытое поле: ID редактируемого тарифа -->
+                <input type="hidden" id="tariff-edit-id" value="">
+                
+                <!-- Сервис -->
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label>
+                        <span class="asm-icon-badge asm-icon-blue asm-icon-xs"><ion-icon name="apps-outline"></ion-icon></span>
+                        Сервис доставки *
+                    </label>
+                    <select id="tariff-service" required onchange="onTariffServiceChange()">
+                        <option value="x5">🟠 X5 Доставка (Пятёрочка)</option>
+                        <option value="yandex">🟡 Яндекс Еда / Лавка</option>
+                        <option value="deliveryClub">🔵 Delivery Club</option>
+                        <option value="samokat">🔴 Самокат</option>
+                        <option value="ozon">🔷 Ozon Fresh</option>
+                        <option value="wildberries">🟣 Wildberries</option>
+                        <option value="custom">⚪ Другой сервис</option>
+                    </select>
+                </div>
+                
+                <!-- Дата -->
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label>Дата вступления в силу *</label>
+                    <input type="date" id="tariff-date" required>
+                </div>
+                
+                <!-- Блок A: Забор/Выдача/Км/Вес (X5, DC, Ozon) -->
+                <div id="tariff-fields-x5" class="tariff-fields-group">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label><span class="asm-icon-badge asm-icon-green asm-icon-xs"><ion-icon name="arrow-down-circle-outline"></ion-icon></span> Забор (₽/шт)</label>
+                            <input type="number" id="tariff-pickup" step="0.01" min="0" value="60">
+                        </div>
+                        <div class="form-group">
+                            <label><span class="asm-icon-badge asm-icon-blue asm-icon-xs"><ion-icon name="arrow-up-circle-outline"></ion-icon></span> Выдача (₽/шт)</label>
+                            <input type="number" id="tariff-delivery" step="0.01" min="0" value="81">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label><span class="asm-icon-badge asm-icon-cyan asm-icon-xs"><ion-icon name="navigate-outline"></ion-icon></span> Км (₽/км)</label>
+                            <input type="number" id="tariff-km" step="0.01" min="0" value="11">
+                        </div>
+                        <div class="form-group">
+                            <label><span class="asm-icon-badge asm-icon-purple asm-icon-xs"><ion-icon name="scale-outline"></ion-icon></span> Вес (₽/кг)</label>
+                            <input type="number" id="tariff-weight" step="0.01" min="0" value="2">
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Блок B: Заказ/Км/Час (Яндекс, Самокат, WB, Другое) -->
+                <div id="tariff-fields-order" class="tariff-fields-group" style="display: none;">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label><span class="asm-icon-badge asm-icon-green asm-icon-xs"><ion-icon name="list-outline"></ion-icon></span> Заказ (₽/шт)</label>
+                            <input type="number" id="tariff-order" step="0.01" min="0" value="150">
+                        </div>
+                        <div class="form-group">
+                            <label><span class="asm-icon-badge asm-icon-cyan asm-icon-xs"><ion-icon name="navigate-outline"></ion-icon></span> Км (₽/км)</label>
+                            <input type="number" id="tariff-km-2" step="0.01" min="0" value="8">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label><span class="asm-icon-badge asm-icon-yellow asm-icon-xs"><ion-icon name="time-outline"></ion-icon></span> Час (₽/час) <span style="color: var(--ios-text-tertiary); font-size: 11px;">(опционально)</span></label>
+                            <input type="number" id="tariff-hour" step="0.01" min="0" value="0">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-actions" style="margin-top: 16px; display: flex; gap: 8px;">
+                    <button type="submit" class="btn btn-success" style="flex: 1;">
+                        <span class="asm-icon-badge asm-icon-green asm-icon-xs"><ion-icon name="checkmark-circle-outline"></ion-icon></span>
+                        <span id="tariff-submit-label">Добавить тариф</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="closeTariffModal()">Отмена</button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -1516,6 +1687,9 @@
 
 <div id="cc-overlay" class="cc-overlay"></div>
 
+<!-- Плашка версии -->
+<div id="app-version" class="app-version-badge">v...</div>
+
 <!-- Скрипты в конце body -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
@@ -1536,6 +1710,184 @@
     updateLayout();
     window.addEventListener('resize', updateLayout);
     window.addEventListener('orientationchange', function() { setTimeout(updateLayout, 100); });
+})();
+</script>
+
+<!-- ============================================
+     КРАСИВОЕ ОКНО ЗАГРУЗКИ (v1.0) — самодостаточный
+     Вставляется ОДИН раз, перед </body>.
+     API: showLoadingModal('текст') / setLoadingProgress(0..100) / hideLoadingModal()
+     ============================================ -->
+<script>
+(function () {
+    'use strict';
+
+    /* ---------- 1. Стили ---------- */
+    const css = `
+    #loading-modal.lm-overlay {
+        position: fixed; inset: 0; z-index: 12000;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(0,0,0,0.55);
+        -webkit-backdrop-filter: blur(14px) saturate(120%);
+        backdrop-filter: blur(14px) saturate(120%);
+        opacity: 0; pointer-events: none;
+        transition: opacity .25s ease;
+        padding: 24px; box-sizing: border-box;
+        font-family: -apple-system, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+    }
+    #loading-modal.lm-overlay.lm-visible { opacity: 1; pointer-events: auto; }
+
+    #loading-modal .lm-card {
+        width: 100%; max-width: 340px;
+        background: #1c1c1e;
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 24px;
+        padding: 36px 28px 30px;
+        box-sizing: border-box;
+        text-align: center;
+        box-shadow: 0 24px 60px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.04);
+        transform: translateY(16px) scale(0.94);
+        transition: transform .3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    #loading-modal.lm-visible .lm-card { transform: translateY(0) scale(1); }
+
+    #loading-modal .lm-spinner { width: 64px; height: 64px; display: block; margin: 0 auto 18px; }
+    #loading-modal .lm-spinner .lm-rot { transform-origin: 50% 50%; animation: lm-rot 2s linear infinite; }
+    #loading-modal .lm-spinner .lm-track { fill: none; stroke: rgba(255,255,255,0.08); stroke-width: 5; }
+    #loading-modal .lm-spinner .lm-arc {
+        fill: none; stroke: url(#lm-grad); stroke-width: 5; stroke-linecap: round;
+        stroke-dasharray: 163.4; stroke-dashoffset: 120;
+        animation: lm-dash 1.5s ease-in-out infinite;
+        filter: drop-shadow(0 0 6px rgba(10,132,255,0.45));
+    }
+    @keyframes lm-rot { to { transform: rotate(360deg); } }
+    @keyframes lm-dash {
+        0%   { stroke-dashoffset: 163.4; }
+        50%  { stroke-dashoffset: 45; }
+        100% { stroke-dashoffset: 163.4; }
+    }
+
+    #loading-modal .lm-text {
+        margin: 0 0 18px; font-size: 15px; font-weight: 500; line-height: 1.35;
+        color: #e5e5ea; letter-spacing: 0.2px;
+        animation: lm-pulse 1.8s ease-in-out infinite;
+    }
+    #loading-modal .lm-sub {
+        margin: 0; font-size: 12px; color: rgba(235,235,245,0.45); min-height: 15px;
+    }
+    @keyframes lm-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+    #loading-modal .lm-bar {
+        height: 4px; border-radius: 2px; overflow: hidden;
+        background: rgba(255,255,255,0.07);
+        display: none;
+    }
+    #loading-modal.lm-has-bar .lm-bar { display: block; }
+    #loading-modal .lm-bar-fill {
+        height: 100%; width: 40%; border-radius: 2px;
+        background: linear-gradient(90deg, #0a84ff, #409cff, #0a84ff);
+        background-size: 200% 100%;
+        animation: lm-slide 1.3s cubic-bezier(0.65, 0.05, 0.36, 1) infinite,
+                   lm-shine 2.6s linear infinite;
+    }
+    #loading-modal.lm-determinate .lm-bar-fill {
+        width: 0%; animation: none;
+        transition: width .45s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    @keyframes lm-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+    @keyframes lm-shine { 0% { background-position: 0% 0; } 100% { background-position: 200% 0; } }
+
+    @media (prefers-reduced-motion: reduce) {
+        #loading-modal .lm-spinner .lm-rot,
+        #loading-modal .lm-spinner .lm-arc,
+        #loading-modal .lm-bar-fill,
+        #loading-modal .lm-text { animation: none; }
+    }`;
+
+    const style = document.createElement('style');
+    style.id = 'loading-modal-style';
+    style.textContent = css;
+    document.head.appendChild(style);
+
+    /* ---------- 2. Разметка ---------- */
+    const wrap = document.createElement('div');
+    wrap.id = 'loading-modal';
+    wrap.className = 'lm-overlay';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-live', 'polite');
+    wrap.innerHTML = `
+        <div class="lm-card">
+            <svg class="lm-spinner" viewBox="0 0 64 64" aria-hidden="true">
+                <defs>
+                    <linearGradient id="lm-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#0a84ff"/>
+                        <stop offset="100%" stop-color="#409cff"/>
+                    </linearGradient>
+                </defs>
+                <g class="lm-rot">
+                    <circle class="lm-track" cx="32" cy="32" r="26"/>
+                    <circle class="lm-arc"   cx="32" cy="32" r="26"/>
+                </g>
+            </svg>
+            <p class="lm-text" id="lm-text">Загрузка…</p>
+            <div class="lm-bar"><div class="lm-bar-fill" id="lm-bar-fill"></div></div>
+            <p class="lm-sub" id="lm-sub"></p>
+        </div>`;
+    document.body.appendChild(wrap);
+
+    /* ---------- 3. Логика ---------- */
+    const textEl = () => document.getElementById('lm-text');
+    const subEl  = () => document.getElementById('lm-sub');
+    const fillEl = () => document.getElementById('lm-bar-fill');
+    let refs = 0;
+
+    function show(text, sub) {
+        refs++;
+        if (text != null) textEl().textContent = text;
+        if (sub  != null) subEl().textContent  = sub;
+        wrap.classList.add('lm-visible');
+        wrap.classList.remove('lm-determinate');
+        if (fillEl()) fillEl().style.width = '';
+    }
+
+    function update(text, sub) {
+        if (text != null) textEl().textContent = text;
+        if (sub  != null) subEl().textContent  = sub;
+    }
+
+    function progress(p) {
+        wrap.classList.add('lm-has-bar');
+        if (p == null) {
+            wrap.classList.remove('lm-determinate');
+            if (fillEl()) fillEl().style.width = '';
+        } else {
+            wrap.classList.add('lm-determinate');
+            const v = Math.max(0, Math.min(100, p));
+            if (fillEl()) fillEl().style.width = v + '%';
+        }
+    }
+
+    function hide(force) {
+        if (!force) refs = Math.max(0, refs - 1);
+        if (refs === 0) wrap.classList.remove('lm-visible');
+    }
+
+    /* ---------- 4. API + алиасы ---------- */
+    const api = {
+        showLoadingModal:   show,
+        hideLoadingModal:   hide,
+        updateLoadingModal: update,
+        setLoadingProgress: progress,
+        setLoadingText:     (t) => update(t),
+        showLoading: show, hideLoading: hide,
+        showLoader:  show, hideLoader:  hide,
+        openLoading: show, closeLoading: hide,
+        startLoading: show, stopLoading: hide,
+        showProgress: show, hideProgress: hide
+    };
+    Object.keys(api).forEach(k => { window[k] = api[k]; });
+
+    console.log('[loading-modal] v1.0 готов: showLoadingModal() / setLoadingProgress() / hideLoadingModal()');
 })();
 </script>
 

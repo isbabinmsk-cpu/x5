@@ -1,8 +1,18 @@
 // ============================================
-// МОДУЛЬ БЭКАПА И ПОЛНОГО СБРОСА (backup-module.js v3.1)
+// МОДУЛЬ БЭКАПА И ПОЛНОГО СБРОСА (backup-module.js v4.0)
+// ============================================
+// Ключевые изменения v4.0 (относительно v3.1):
+//   • ⭐ BACKUP_KEYS: добавлен 'currentDeliveryService'
+//   • ⭐ buildBackupStats: tariffsCount, servicesCount, servicesList
+//   • ⭐ exportFullBackup: показывает тарифы и список сервисов
+//   • ⭐ pushBackupToFirestore: коллекция чистится ВСЕГДА (даже пустой бэкап)
+//   • ⭐ pushBackupToFirestore: для records/tariffs — новый auto-id
+//     (защита от старых Date.now()/uuid id), для остальных — сохраняем id
+//   • ⭐ restoreFromBackup: восстанавливает currentDeliveryService
+//   • ⭐ _isResetting ставится раньше, снимается позже (2.5с)
 // ============================================
 
-const BACKUP_VERSION = '3.1';
+const BACKUP_VERSION = '4.0';
 const BACKUP_FILENAME_PREFIX = 'driver-journal-backup';
 
 // 🔧 Все ключи localStorage (нормализованные)
@@ -14,6 +24,7 @@ const BACKUP_KEYS = [
     'driverVehicles',
     'driverShifts',
     'currentVehicleId',
+    'currentDeliveryService',   // ⭐ ДОБАВЛЕНО
     'scheduleSettings',
     'driverGoals',
     'driverProfileAvatar',
@@ -34,6 +45,9 @@ const FIRESTORE_COLLECTIONS = [
 
 // 🔧 Поля документа users/{uid}, которые удаляются при сбросе
 const FIRESTORE_USER_FIELDS = ['avatar', 'goals', 'scheduleSettings'];
+
+// 🔧 Коллекции, где id важно сохранять (связи между сущностями)
+const PRESERVE_ID_COLLECTIONS = ['fuelLogs', 'repair_records', 'vehicles', 'shifts'];
 
 // ============================================
 // 🔧 РЕЗОЛВИНГ FIREBASE
@@ -66,6 +80,11 @@ function fmtMoney(n) {
     return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 2 }).format(v);
 }
 
+function isLikelyFirebaseId(id) {
+    if (!id || typeof id !== 'string') return false;
+    return /^[A-Za-z0-9]{20}$/.test(id);
+}
+
 // ============================================
 // 📦 СБОР ДАННЫХ ДЛЯ БЭКАПА
 // ============================================
@@ -90,6 +109,7 @@ async function collectAllDataForBackup() {
         driverVehicles: window.vehicles,
         driverShifts: window.shifts,
         currentVehicleId: window.currentVehicleId,
+        currentDeliveryService: (typeof window.currentDeliveryService !== 'undefined' ? window.currentDeliveryService : undefined),
     };
 
     Object.entries(inMemoryMap).forEach(([key, val]) => {
@@ -102,7 +122,7 @@ async function collectAllDataForBackup() {
         }
     });
 
-    // 3. Из Firestore (догружаем, если авторизован, на случай рассинхронизации)
+    // 3. Из Firestore (догружаем, если авторизован)
     const fbDb = getFirebaseDb();
     const user = getCurrentUser();
     if (fbDb && user) {
@@ -149,7 +169,7 @@ function collectExtraLocalStorageKeys() {
     const extra = {};
     Object.keys(localStorage).forEach(key => {
         if (known.has(key)) return;
-        if (/^(driver|repair|fuel|schedule|vehicle|shift|appState|historyViewMode|__)/i.test(key)) {
+        if (/^(driver|repair|fuel|schedule|vehicle|shift|appState|historyViewMode|currentDeliveryService|__)/i.test(key)) {
             try { extra[key] = JSON.parse(localStorage.getItem(key)); }
             catch (e) { extra[key] = localStorage.getItem(key); }
         }
@@ -163,7 +183,11 @@ function buildBackupStats(data) {
     const vehicles = Array.isArray(data.driverVehicles) ? data.driverVehicles : [];
     const records = Array.isArray(data.driverRecords) ? data.driverRecords : [];
     const shifts = Array.isArray(data.driverShifts) ? data.driverShifts : [];
+    const tariffs = Array.isArray(data.driverTariffs) ? data.driverTariffs : [];
     const avatar = data.driverProfileAvatar;
+
+    // ⭐ Статистика по сервисам тарифов
+    const services = new Set(tariffs.map(t => (t && t.service) ? t.service : 'x5'));
 
     let photosCount = 0, receiptsCount = 0, documentsCount = 0;
 
@@ -191,7 +215,7 @@ function buildBackupStats(data) {
         v.fuelCount++;
         v.fuelTotal += Number(log.amount) || 0;
     });
-    
+
     repairRecords.forEach(r => {
         const v = ensure(r.vehicleId || 'default');
         v.repairCount++;
@@ -208,6 +232,9 @@ function buildBackupStats(data) {
         totalSizeKB: (totalSize / 1024).toFixed(1),
         totalSizeMB: (totalSize / 1024 / 1024).toFixed(2),
         recordsCount: records.length,
+        tariffsCount: tariffs.length,                    // ⭐
+        servicesCount: services.size,                    // ⭐
+        servicesList: Array.from(services).sort(),       // ⭐
         fuelLogsCount: fuelLogs.length,
         repairCount: repairRecords.length,
         shiftsCount: shifts.length,
@@ -222,7 +249,7 @@ function buildBackupStats(data) {
 // 📦 СОЗДАНИЕ ПОЛНОГО БЭКАПА
 // ============================================
 async function createFullBackupAsync() {
-    console.log('📦 Создание полного бэкапа (v3.1)...');
+    console.log(`📦 Создание полного бэкапа (v${BACKUP_VERSION})...`);
     const data = await collectAllDataForBackup();
     const extra = collectExtraLocalStorageKeys();
     Object.assign(data, extra);
@@ -230,7 +257,7 @@ async function createFullBackupAsync() {
     const backup = {
         version: BACKUP_VERSION,
         createdAt: new Date().toISOString(),
-        appVersion: '3.1',
+        appVersion: '4.0',
         data
     };
 
@@ -248,7 +275,7 @@ function createFullBackup() {
             catch (e) { data[key] = value; }
         }
     });
-    
+
     Object.entries({
         driverRecords: window.records,
         driverTariffs: window.tariffs,
@@ -260,7 +287,7 @@ function createFullBackup() {
         if (Array.isArray(val) && val.length > (data[key]?.length || 0)) data[key] = val;
     });
 
-    const backup = { version: BACKUP_VERSION, createdAt: new Date().toISOString(), appVersion: '3.1', data };
+    const backup = { version: BACKUP_VERSION, createdAt: new Date().toISOString(), appVersion: '4.0', data };
     return { backup, json: JSON.stringify(backup, null, 2), stats: buildBackupStats(data) };
 }
 
@@ -268,17 +295,23 @@ function createFullBackup() {
 // 💾 ЭКСПОРТ
 // ============================================
 async function exportFullBackup() {
+    // ⭐ Открываем красивое окно загрузки
+    showLoadingModal('Сбор данных для бэкапа…', 'Записи, тарифы, настройки');
+    setLoadingProgress(20);
+    
     try {
-        const overlay = showProgressOverlay('Сбор данных для бэкапа...');
         const { json, stats } = await createFullBackupAsync();
-        updateProgressOverlay(overlay, 'Сохранение файла...', true);
-
+        
+        // ⭐ Обновляем текст и прогресс
+        updateLoadingModal('Сохранение файла…', 'Формирование JSON');
+        setLoadingProgress(60);
+        
         const blob = new Blob([json], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const date = new Date().toISOString().split('T')[0];
         const time = new Date().toTimeString().split(' ')[0].replace(/:/g, '-');
         const filename = `${BACKUP_FILENAME_PREFIX}_${date}_${time}.json`;
-
+        
         const a = document.createElement('a');
         a.href = url;
         a.download = filename;
@@ -286,16 +319,29 @@ async function exportFullBackup() {
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-
-        overlay.remove();
-
+        
+        // ⭐ Завершаем прогресс и показываем «Готово!»
+        setLoadingProgress(100);
+        updateLoadingModal('Готово!', `Файл: ${filename}`);
+        
+        // ⭐ Плавно закрываем через 800ms
+        setTimeout(hideLoadingModal, 800);
+        
+        // ⭐ Формируем статистику
         let message = `✅ Бэкап создан!\n\n`;
         message += `📝 Записей: ${stats.recordsCount}\n`;
+        message += `📋 Тарифов: ${stats.tariffsCount}`;
+        if (stats.servicesCount > 0) {
+            message += ` (сервисов: ${stats.servicesCount} — ${stats.servicesList.join(', ')})`;
+        } else {
+            message += ` (не заданы)`;
+        }
+        message += `\n`;
         message += `⛽ Заправок: ${stats.fuelLogsCount}\n`;
         message += `🔧 Ремонтов: ${stats.repairCount}\n`;
         message += `📅 Смен: ${stats.shiftsCount}\n`;
         message += `🚗 Авто: ${stats.vehiclesCount}\n`;
-
+        
         if (stats.vehiclesCount > 0) {
             message += `\n📊 По автомобилям:\n`;
             Object.values(stats.vehicleStats).forEach(v => {
@@ -304,15 +350,26 @@ async function exportFullBackup() {
                 message += `    Ремонтов: ${v.repairCount} (${fmtMoney(v.repairTotal)})\n`;
             });
         }
-
+        
         message += `\n📸 Фото: ${stats.photosCount} (чеков: ${stats.receiptsCount}, документов: ${stats.documentsCount})\n`;
         message += `👤 Аватар: ${stats.hasAvatar ? 'есть' : 'нет'}\n`;
         message += `📏 Размер: ${stats.totalSizeMB} МБ`;
-
-        alert(message);
+        
+        // ⭐ Показываем статистику через iOS-alert (если есть) или обычный alert
+        if (typeof window.showIOSAlert === 'function') {
+            window.showIOSAlert(message);
+        } else {
+            alert(message);
+        }
     } catch (error) {
         console.error('❌ Ошибка экспорта:', error);
-        alert('❌ Ошибка создания бэкапа: ' + error.message);
+        // ⭐ Закрываем окно загрузки при ошибке
+        hideLoadingModal(true);
+        if (typeof window.showIOSAlert === 'function') {
+            window.showIOSAlert('❌ Ошибка создания бэкапа: ' + error.message);
+        } else {
+            alert('❌ Ошибка создания бэкапа: ' + error.message);
+        }
     }
 }
 
@@ -346,7 +403,7 @@ function importFullBackup() {
 }
 
 // ============================================
-// 🔄 ВОССТАНОВЛЕНИЕ (ИСПРАВЛЕННАЯ ВЕРСИЯ)
+// 🔄 ВОССТАНОВЛЕНИЕ
 // ============================================
 async function restoreFromBackup(backup) {
     console.log('🔄 Восстановление из бэкапа версии', backup.version);
@@ -355,13 +412,13 @@ async function restoreFromBackup(backup) {
     const overlay = showProgressOverlay('Восстановление данных...');
 
     try {
-        // 1. Флаг — чтобы onSnapshot не перезаписал данные при перезагрузке
+        // 1. Флаг — чтобы onSnapshot / saveData не перезаписывали данные
         window._isResetting = true;
 
         // 2. Отписываемся от всех слушателей Firebase
         unsubscribeAllFirebaseListeners();
 
-        // 3. НОРМАЛИЗАЦИЯ КЛЮЧЕЙ (Решает проблему несовпадения версий)
+        // 3. НОРМАЛИЗАЦИЯ КЛЮЧЕЙ
         const normalizedData = {};
         const keyMap = {
             'driverRecords': 'driverRecords', 'records': 'driverRecords',
@@ -371,6 +428,7 @@ async function restoreFromBackup(backup) {
             'driverVehicles': 'driverVehicles', 'vehicles': 'driverVehicles',
             'driverShifts': 'driverShifts', 'shifts': 'driverShifts',
             'currentVehicleId': 'currentVehicleId',
+            'currentDeliveryService': 'currentDeliveryService',   // ⭐
             'driverProfileAvatar': 'driverProfileAvatar',
             'driverGoals': 'driverGoals',
             'scheduleSettings': 'scheduleSettings',
@@ -389,7 +447,7 @@ async function restoreFromBackup(backup) {
         // 4. Чистим localStorage
         BACKUP_KEYS.forEach(key => localStorage.removeItem(key));
 
-        // 5. Восстанавливаем в localStorage и обновляем in-memory переменные
+        // 5. Восстанавливаем в localStorage и in-memory
         let restoredCount = 0;
         for (const [key, value] of Object.entries(normalizedData)) {
             try {
@@ -397,21 +455,21 @@ async function restoreFromBackup(backup) {
                 localStorage.setItem(key, str);
                 restoredCount++;
 
-                // Обновляем глобальные переменные для мгновенного отклика UI
-                if (key === 'driverRecords') window.records = Array.isArray(value) ? value : JSON.parse(str);
-                if (key === 'driverTariffs') window.tariffs = Array.isArray(value) ? value : JSON.parse(str);
-                if (key === 'driverFuelLogs') window.fuelLogs = Array.isArray(value) ? value : JSON.parse(str);
-                if (key === 'repair_records') window.repairRecords = Array.isArray(value) ? value : JSON.parse(str);
-                if (key === 'driverVehicles') window.vehicles = Array.isArray(value) ? value : JSON.parse(str);
-                if (key === 'driverShifts') window.shifts = Array.isArray(value) ? value : JSON.parse(str);
-                if (key === 'currentVehicleId') window.currentVehicleId = value;
+                if (key === 'driverRecords')     window.records = Array.isArray(value) ? value : JSON.parse(str);
+                if (key === 'driverTariffs')     window.tariffs = Array.isArray(value) ? value : JSON.parse(str);
+                if (key === 'driverFuelLogs')    window.fuelLogs = Array.isArray(value) ? value : JSON.parse(str);
+                if (key === 'repair_records')    window.repairRecords = Array.isArray(value) ? value : JSON.parse(str);
+                if (key === 'driverVehicles')    window.vehicles = Array.isArray(value) ? value : JSON.parse(str);
+                if (key === 'driverShifts')      window.shifts = Array.isArray(value) ? value : JSON.parse(str);
+                if (key === 'currentVehicleId')  window.currentVehicleId = value;
+                if (key === 'currentDeliveryService') window.currentDeliveryService = value;  // ⭐
             } catch (e) {
                 console.error(`❌ Ошибка восстановления ${key}:`, e);
             }
         }
         console.log(`✅ Восстановлено в localStorage: ${restoredCount} ключей`);
 
-        // 6. 🔧 ГЛАВНОЕ: Пишем в Firestore, иначе при reload Firebase вернет старые данные
+        // 6. Firestore
         const fbDb = getFirebaseDb();
         const user = getCurrentUser();
         let fbRestored = { ok: 0, fail: 0 };
@@ -419,7 +477,7 @@ async function restoreFromBackup(backup) {
         if (fbDb && user) {
             updateProgressOverlay(overlay, 'Синхронизация с Firebase...', false);
             fbRestored = await pushBackupToFirestore(fbDb, user, normalizedData);
-            console.log(`✅ Восстановлено в Firestore: ${fbRestored.ok} записей, ошибок: ${fbRestored.fail}`);
+            console.log(`✅ Восстановлено в Firestore: ${fbRestored.ok}, ошибок: ${fbRestored.fail}`);
         } else {
             console.warn('⚠️ Firebase недоступен — данные восстановлены только локально');
         }
@@ -442,19 +500,22 @@ async function restoreFromBackup(backup) {
         console.error('❌ Ошибка восстановления:', error);
         alert('❌ Ошибка восстановления: ' + error.message);
     } finally {
-        setTimeout(() => { window._isResetting = false; }, 2000);
+        // ⭐ Снимаем флаг позже, чтобы фоновые загрузки точно не стартовали раньше reload
+        setTimeout(() => { window._isResetting = false; }, 2500);
     }
 }
 
 /**
- * 🔧 Пишет все данные из нормализованного бэкапа в Firestore (батчами)
+ * 🔧 Пишет все данные из бэкапа в Firestore (батчами).
+ *   • Коллекция чистится ВСЕГДА (даже если бэкап пустой).
+ *   • Для records/tariffs — новый auto-id (защита от старых Date.now()/uuid).
+ *   • Для fuelLogs/repair_records/vehicles/shifts — сохраняем id (связи).
  */
 async function pushBackupToFirestore(fbDb, user, data) {
     const userRef = fbDb.collection('users').doc(user.uid);
     let ok = 0;
     let fail = 0;
 
-    // Маппинг: Ключ в normalizedData -> Имя коллекции в Firestore
     const colMap = {
         'driverRecords': 'records',
         'driverTariffs': 'tariffs',
@@ -466,9 +527,8 @@ async function pushBackupToFirestore(fbDb, user, data) {
 
     for (const [lsKey, colName] of Object.entries(colMap)) {
         const items = data[lsKey];
-        if (!Array.isArray(items) || items.length === 0) continue;
 
-        // 1. Чистим коллекцию (чтобы не было дубликатов при восстановлении)
+        // ⭐ Всегда чистим коллекцию (даже если items пуст)
         try {
             const colRef = userRef.collection(colName);
             let safety = 0;
@@ -484,16 +544,24 @@ async function pushBackupToFirestore(fbDb, user, data) {
             console.warn(`⚠️ Очистка ${colName}:`, e.code || e.message);
         }
 
-        // 2. Пишем батчами по 400
+        if (!Array.isArray(items) || items.length === 0) continue;
+
+        const preserveId = PRESERVE_ID_COLLECTIONS.includes(colName);
+
         for (let i = 0; i < items.length; i += 400) {
             const chunk = items.slice(i, i + 400);
             const batch = fbDb.batch();
             chunk.forEach(item => {
                 const payload = { ...item };
-                let docId = payload.id;
-                delete payload.id; // ID идет в имя документа, а не в данные
-                
-                const docRef = docId ? userRef.collection(colName).doc(String(docId)) : userRef.collection(colName).doc();
+                const docId = payload.id;
+                delete payload.id;
+
+                const docRef = (preserveId && docId && isLikelyFirebaseId(String(docId)))
+                    ? userRef.collection(colName).doc(String(docId))
+                    : (preserveId && docId)
+                        ? userRef.collection(colName).doc(String(docId))
+                        : userRef.collection(colName).doc();
+
                 batch.set(docRef, payload);
             });
             try {
@@ -506,7 +574,7 @@ async function pushBackupToFirestore(fbDb, user, data) {
         }
     }
 
-    // 3. Поля пользователя (аватар, цели, расписание)
+    // Поля пользователя (аватар, цели, расписание)
     try {
         const update = {};
         if (data.driverProfileAvatar) update.avatar = data.driverProfileAvatar;
@@ -637,7 +705,7 @@ async function resetAllAppData() {
         // localStorage
         BACKUP_KEYS.forEach(key => localStorage.removeItem(key));
         Object.keys(localStorage).forEach(key => {
-            if (/^(driver|repair|schedule|appState|historyViewMode|currentVehicle|connectionMode|__)/.test(key)) {
+            if (/^(driver|repair|schedule|appState|historyViewMode|currentVehicle|currentDeliveryService|connectionMode|__)/.test(key)) {
                 localStorage.removeItem(key);
             }
         });
@@ -719,4 +787,4 @@ window.restoreFromBackup = restoreFromBackup;
 window.clearFirebaseUserData = clearFirebaseUserData;
 window.unsubscribeAllFirebaseListeners = unsubscribeAllFirebaseListeners;
 
-console.log('✅ Модуль бэкапа и полного сброса загружен (v3.1)');
+console.log(`✅ Модуль бэкапа и полного сброса загружен (v${BACKUP_VERSION})`);

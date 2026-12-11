@@ -1,10 +1,10 @@
 // ==========================================
-// script.js — ЯДРО ПРИЛОЖЕНИЯ (v5.2)
+// script.js — ЯДРО ПРИЛОЖЕНИЯ (v6.0)
 // ==========================================
 // Что здесь:
-//   • данные records/tariffs + Firebase sync
+//   • данные records + Firebase sync
 //   • утилиты (parseLocalDate, formatMoney, formatDate, calcIncome, calcExpenses)
-//   • нормализация записей/тарифов
+//   • нормализация записей
 //   • рендер таблицы/карточек/аналитики/сравнения
 //   • навигация (switchTab, меню FAB/отчётов/авто)
 //   • фильтры/сортировка/пагинация
@@ -12,7 +12,8 @@
 //   • тёмная тема, iOS-алерты, iOS-селекты, сворачивание секций
 //   • каркас тултипов для модулей (__tooltipShow/Close)
 //
-// Чего здесь НЕТ (в модулях):
+// Чего здесь НЕТ:
+//   • тарифы → tariff-module.js
 //   • топливо → fuel-module.js
 //   • ремонт  → repair-module.js
 //   • авто    → vehicle-module.js
@@ -22,7 +23,19 @@
 //   • бэкап   → backup-module.js
 //   • control center → control-center.js
 // ==========================================
+// ============================================
+// ГЛОБАЛЬНАЯ ВЕРСИЯ ПРИЛОЖЕНИЯ
+// ============================================
+const APP_VERSION = 'v2.92.0'; // <-- Меняйте версию только здесь!
 
+// Инициализация плашки
+document.addEventListener('DOMContentLoaded', function() {
+    var versionEl = document.getElementById('app-version');
+    if (versionEl) {
+        versionEl.textContent = APP_VERSION;
+        versionEl.classList.add('visible'); // Показываем плашку
+    }
+});
 // ==========================================
 // ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
 // ==========================================
@@ -161,17 +174,6 @@ function normalizeRecord(r) {
     };
 }
 
-function normalizeTariff(t) {
-    return {
-        ...t,
-        date: typeof t.date === 'string' ? t.date.trim() : t.date,
-        pickup: t.pickup || 0,
-        delivery: t.delivery || 0,
-        km: t.km || 0,
-        weight: t.weight || 0
-    };
-}
-
 function showToast(message) {
     let toast = document.getElementById('custom-toast');
     if (toast) toast.remove();
@@ -215,6 +217,9 @@ function syncGlobalsToWindow() {
 // ============================================
 // FIREBASE: ЗАГРУЗКА ДАННЫХ
 // ============================================
+// ============================================
+// FIREBASE: ЗАГРУЗКА ДАННЫХ (v6.1)
+// ============================================
 async function loadUserData() {
     if (!window.currentUser) return;
 
@@ -231,26 +236,70 @@ async function loadUserData() {
         console.log('🔄 Параллельная загрузка данных пользователя...');
         const [recordsSnap, tariffsSnap, userDoc] = await Promise.all([
             db.collection('users').doc(window.currentUser.uid).collection('records').orderBy('date', 'desc').get(),
-            db.collection('users').doc(window.currentUser.uid).collection('tariffs').orderBy('date', 'desc').get(),
+            db.collection('users').doc(window.currentUser.uid).collection('tariffs').orderBy('date', 'asc').get(),
             db.collection('users').doc(window.currentUser.uid).get()
         ]);
 
-        records = recordsSnap.docs.map(d => normalizeRecord({ id: d.id, ...d.data() }));
+        // ⭐ Записи: нормализация + миграция service
+        records = recordsSnap.docs.map(d => {
+            const raw = { id: d.id, ...d.data() };
+            if (!raw.service) raw.service = 'x5';
+            return normalizeRecord(raw);
+        });
         console.log('✅ Загружено записей:', records.length);
 
-        tariffs = tariffsSnap.docs.map(d => normalizeTariff({ id: d.id, ...d.data() }));
+        // ⭐ Тарифы: используем window.normalizeTariff если есть (из tariff-module)
+        const normalizeT = typeof window.normalizeTariff === 'function'
+            ? window.normalizeTariff
+            : normalizeTariff;
+
+        tariffs = tariffsSnap.docs.map(d => {
+            const raw = { id: d.id, ...d.data() };
+            if (!raw.service) raw.service = 'x5';
+            return normalizeT(raw);
+        });
         console.log('✅ Загружено тарифов:', tariffs.length);
 
+        // ⭐ Миграция старых тарифов без service
+        let migrated = false;
+        tariffs.forEach(t => {
+            if (!t.service) { t.service = 'x5'; migrated = true; }
+        });
+
+        // ⭐ Дедупликация тарифов по ключу (date + service)
+        const seen = new Map();
+        tariffs = tariffs.filter(t => {
+            const key = `${t.date}|${t.service || 'x5'}`;
+            if (seen.has(key)) {
+                const existing = seen.get(key);
+                // Оставляем более свежий (по updatedAt)
+                if ((t.updatedAt || 0) > (existing.updatedAt || 0)) {
+                    seen.set(key, t);
+                }
+                return false;
+            }
+            seen.set(key, t);
+            return true;
+        }).sort((a, b) => new Date(a.date) - new Date(b.date));
+
+        if (migrated) console.log('✅ Мигрировано тарифов без service');
+
+        // ⭐ Если тарифов нет — создаём дефолтный X5
         if (tariffs.length === 0) {
             const defaultTariff = {
                 date: new Date().toISOString().split('T')[0],
-                pickup: 60, delivery: 81, km: 11, weight: 2
+                service: 'x5',
+                pickup: 60, delivery: 81, km: 11, weight: 2,
+                order: 0, hour: 0,
+                updatedAt: Date.now()
             };
             const ref = await db.collection('users').doc(window.currentUser.uid)
                 .collection('tariffs').add(defaultTariff);
-            tariffs.push(normalizeTariff({ id: ref.id, ...defaultTariff }));
+            tariffs.push(normalizeT({ id: ref.id, ...defaultTariff }));
+            console.log('✅ Создан дефолтный тариф X5');
         }
 
+        // Аватар
         const userData = userDoc.exists ? userDoc.data() : {};
         if (userData.avatar) {
             try {
@@ -261,7 +310,7 @@ async function loadUserData() {
 
         saveData();
         renderTable();
-        renderTariffs();
+        if (typeof window.renderTariffs === 'function') window.renderTariffs();
         populateFilters();
         updateAnalytics();
         if (typeof window.updateHomeTab === 'function') window.updateHomeTab();
@@ -281,7 +330,7 @@ async function loadUserData() {
         if (typeof window.renderUnifiedStatus === 'function') window.renderUnifiedStatus();
 
         renderTable();
-        renderTariffs();
+        if (typeof window.renderTariffs === 'function') window.renderTariffs();
         populateFilters();
         updateAnalytics();
         if (typeof window.updateHomeTab === 'function') window.updateHomeTab();
@@ -295,8 +344,41 @@ async function loadData() {
         console.log('🔄 Загрузка данных из localStorage...');
         const savedRecords = localStorage.getItem('driverRecords');
         const savedTariffs = localStorage.getItem('driverTariffs');
-        if (savedRecords) records = JSON.parse(savedRecords).map(normalizeRecord);
-        if (savedTariffs) tariffs = JSON.parse(savedTariffs).map(normalizeTariff);
+
+        if (savedRecords) {
+            records = JSON.parse(savedRecords).map(r => {
+                if (!r.service) r.service = 'x5';
+                return normalizeRecord(r);
+            });
+        }
+
+        const normalizeT = typeof window.normalizeTariff === 'function'
+            ? window.normalizeTariff
+            : normalizeTariff;
+
+        if (savedTariffs) {
+            const parsed = JSON.parse(savedTariffs);
+            tariffs = parsed.map(t => {
+                if (!t.service) t.service = 'x5';
+                return normalizeT(t);
+            });
+
+            // ⭐ Дедупликация при локальной загрузке
+            const seen = new Map();
+            tariffs = tariffs.filter(t => {
+                const key = `${t.date}|${t.service || 'x5'}`;
+                if (seen.has(key)) {
+                    const existing = seen.get(key);
+                    if ((t.updatedAt || 0) > (existing.updatedAt || 0)) {
+                        seen.set(key, t);
+                    }
+                    return false;
+                }
+                seen.set(key, t);
+                return true;
+            }).sort((a, b) => new Date(a.date) - new Date(b.date));
+        }
+
         syncGlobalsToWindow();
         console.log('✅ Локальные данные загружены');
     } catch (error) {
@@ -323,13 +405,21 @@ async function saveRecordToFirebase(record) {
         const recordToSave = { ...record };
         delete recordToSave.id;
         const ref = db.collection('users').doc(window.currentUser.uid).collection('records');
-        if (!record.id || !records.find(r => r.id === record.id)) {
+
+        // ⭐ Проверяем, существует ли запись локально
+        const existsLocally = records.find(r => r.id === record.id);
+
+        if (!record.id || !existsLocally) {
+            // Новая запись — add()
             const docRef = await ref.add(recordToSave);
             record.id = docRef.id;
+            console.log('✅ Запись создана в Firebase (id:', docRef.id, ')');
         } else {
+            // Существующая — set() по id
             await ref.doc(record.id).set(recordToSave);
+            console.log('✅ Запись обновлена в Firebase (id:', record.id, ')');
         }
-        console.log('✅ Запись сохранена в Firebase');
+
         if (typeof window.remindersMarkAsSynced === 'function') window.remindersMarkAsSynced();
     } catch (error) {
         console.error('❌ Ошибка сохранения:', error);
@@ -341,16 +431,21 @@ async function saveRecordsBatchToFirebase(recordsToUpdate) {
     try {
         const ref = db.collection('users').doc(window.currentUser.uid).collection('records');
         const BATCH_SIZE = 400;
+
         for (let i = 0; i < recordsToUpdate.length; i += BATCH_SIZE) {
             const batch = db.batch();
             const chunk = recordsToUpdate.slice(i, i + BATCH_SIZE);
+
             for (const r of chunk) {
                 const payload = { ...r };
                 delete payload.id;
+                // ⭐ set() по существующему id, а не add()
                 batch.set(ref.doc(r.id), payload);
             }
+
             await batch.commit();
         }
+
         console.log(`✅ Пакетно сохранено ${recordsToUpdate.length} записей в Firebase`);
         if (typeof window.remindersMarkAsSynced === 'function') window.remindersMarkAsSynced();
     } catch (error) {
@@ -361,159 +456,22 @@ async function saveRecordsBatchToFirebase(recordsToUpdate) {
 async function deleteRecordFromFirebase(id) {
     if (!window.currentUser) return;
     try {
-        await db.collection('users').doc(window.currentUser.uid).collection('records').doc(id).delete();
-        console.log('✅ Запись удалена из Firebase');
+        // ⭐ Проверяем существование перед удалением
+        const docRef = db.collection('users').doc(window.currentUser.uid)
+            .collection('records').doc(id);
+        const docSnap = await docRef.get();
+
+        if (docSnap.exists) {
+            await docRef.delete();
+            console.log('✅ Запись удалена из Firebase (id:', id, ')');
+        } else {
+            console.warn('⚠️ Документ', id, 'не найден в Firebase');
+        }
+
         if (typeof window.remindersMarkAsSynced === 'function') window.remindersMarkAsSynced();
     } catch (error) {
         console.error('❌ Ошибка удаления:', error);
     }
-}
-
-// ============================================
-// ТАРИФЫ
-// ============================================
-const DEFAULT_TARIFF = { pickup: 60, delivery: 81, km: 11, weight: 2 };
-
-function getTariffForDate(dateStr) {
-    if (!tariffs || tariffs.length === 0) return DEFAULT_TARIFF;
-    const sorted = [...tariffs].sort((a, b) => new Date(b.date) - new Date(a.date));
-    if (!dateStr) return sorted[0];
-    for (const t of sorted) if (t.date <= dateStr) return t;
-    return sorted[sorted.length - 1];
-}
-
-function getCurrentTariff() {
-    return getTariffForDate(new Date().toISOString().split('T')[0]);
-}
-
-async function saveTariff(e) {
-    e.preventDefault();
-    const tariff = normalizeTariff({
-        id: Date.now().toString(),
-        date: document.getElementById('tariff-date').value,
-        pickup: parseFloat(document.getElementById('tariff-pickup').value) || 0,
-        delivery: parseFloat(document.getElementById('tariff-delivery').value) || 0,
-        km: parseFloat(document.getElementById('tariff-km').value) || 0,
-        weight: parseFloat(document.getElementById('tariff-weight').value) || 0
-    });
-
-    const idx = tariffs.findIndex(t => t.date === tariff.date);
-    if (idx >= 0) {
-        if (!confirm('Тариф на эту дату уже существует. Заменить?')) return;
-        tariffs[idx] = tariff;
-    } else {
-        tariffs.push(tariff);
-    }
-    tariffs.sort((a, b) => new Date(a.date) - new Date(b.date));
-
-    if (window.currentUser) {
-        try {
-            const payload = { ...tariff };
-            delete payload.id;
-            const ref = await db.collection('users').doc(window.currentUser.uid)
-                .collection('tariffs').add(payload);
-            const j = tariffs.findIndex(t => t.date === tariff.date);
-            if (j >= 0) tariffs[j].id = ref.id;
-            if (typeof window.remindersMarkAsSynced === 'function') window.remindersMarkAsSynced();
-        } catch (error) {
-            console.error('❌ Ошибка сохранения тарифа:', error);
-        }
-    }
-
-        saveData();
-    showToast('✅ Тариф сохранен!'); // ✅ Маленькое всплывающее уведомление снизу
-    document.getElementById('tariff-form').reset();
-    renderTariffs();
-    if (typeof window.updateTariffDisplay === 'function') window.updateTariffDisplay();
-    }
-
-async function deleteTariff(id) {
-    if (tariffs.length <= 1) { alert('Нельзя удалить последний тариф!'); return; }
-    if (!confirm('Удалить этот тариф?')) return;
-    if (window.currentUser) {
-        try {
-            await db.collection('users').doc(window.currentUser.uid)
-                .collection('tariffs').doc(id).delete();
-            if (typeof window.remindersMarkAsSynced === 'function') window.remindersMarkAsSynced();
-        } catch (error) { console.error('❌ Ошибка удаления тарифа:', error); }
-    }
-    tariffs = tariffs.filter(t => t.id !== id);
-    saveData();
-    renderTariffs();
-    if (typeof window.updateTariffDisplay === 'function') window.updateTariffDisplay();
-}
-
-function recalculateAllTariffs() {
-    if (records.length === 0) { alert('Нет записей для пересчёта'); return; }
-    if (!confirm('⚠️ Пересчитать ВСЕ записи по актуальным тарифам на их даты?\n\nПоля, изменённые вручную, будут пропущены.')) return;
-
-    let changedCount = 0, skippedCount = 0;
-    const toUpdate = [];
-
-    records = records.map(r => {
-        const t = getTariffForDate(r.date);
-        if (!t) return r;
-        const me = r.manualEdits || [];
-        const newPayPickup = me.includes('payPickup') ? r.payPickup : Math.round((r.ordersPickup || 0) * t.pickup * 100) / 100;
-        const newPayDelivery = me.includes('payDelivery') ? r.payDelivery : Math.round((r.ordersDelivery || 0) * t.delivery * 100) / 100;
-        const newPayDistance = me.includes('payDistance') ? r.payDistance : Math.round((r.distance || 0) * t.km * 100) / 100;
-        const newPayWeight = me.includes('payWeight') ? r.payWeight : Math.round((r.weight || 0) * t.weight * 100) / 100;
-
-        const changed = newPayPickup !== r.payPickup || newPayDelivery !== r.payDelivery ||
-            newPayDistance !== r.payDistance || newPayWeight !== r.payWeight;
-
-        if (changed) {
-            changedCount++;
-            const updated = normalizeRecord({
-                ...r, payPickup: newPayPickup, payDelivery: newPayDelivery,
-                payDistance: newPayDistance, payWeight: newPayWeight
-            });
-            toUpdate.push(updated);
-            return updated;
-        }
-        skippedCount++;
-        return r;
-    });
-
-    saveData();
-    if (window.currentUser && toUpdate.length > 0) saveRecordsBatchToFirebase(toUpdate);
-    renderTable();
-    updateAnalytics();
-
-    const manualSkipped = records.filter(r => (r.manualEdits || []).length > 0).length;
-    alert(`✅ Пересчитано: ${changedCount}\n⚠️ Пропущено (без изменений): ${skippedCount}\n⚠️ Пропущено (ручные правки): ${manualSkipped}`);
-}
-
-function renderTariffs() {
-    const list = document.getElementById('tariffs-list');
-    if (!list) return;
-    list.innerHTML = '';
-    const sorted = [...tariffs].sort((a, b) => new Date(b.date) - new Date(a.date));
-    const current = getCurrentTariff();
-    sorted.forEach(t => {
-        const isCur = current && t.id === current.id;
-        const div = document.createElement('div');
-        div.className = 'tariff-item' + (isCur ? ' current' : '');
-        div.innerHTML = `
-            <div class="tariff-date">
-                <ion-icon name="calendar-outline" style="font-size:24px;vertical-align:middle;margin-right:6px;color:var(--ios-accent);"></ion-icon>
-                ${formatDate(t.date)}
-                ${isCur ? '<span style="color:#10b981;font-weight:bold"> (действует)</span>' : ''}
-            </div>
-            <div class="tariff-values">
-                <span><ion-icon name="arrow-down-circle-outline" class="tariff-icon pickup-icon"></ion-icon> ${t.pickup} ₽/шт</span>
-                <span><ion-icon name="arrow-up-circle-outline" class="tariff-icon delivery-icon"></ion-icon> ${t.delivery} ₽/шт</span>
-                <span><ion-icon name="navigate-outline" class="tariff-icon km-icon"></ion-icon> ${t.km} ₽/км</span>
-                <span><ion-icon name="scale-outline" class="tariff-icon weight-icon"></ion-icon> ${t.weight} ₽/кг</span>
-            </div>
-            <div class="tariff-actions">
-                <button class="btn btn-danger" onclick="deleteTariff('${t.id}')">
-                    <ion-icon name="trash-outline" style="font-size:20px;vertical-align:middle;margin-right:6px;"></ion-icon>
-                    Удалить
-                </button>
-            </div>`;
-        list.appendChild(div);
-    });
 }
 
 // ============================================
@@ -760,6 +718,10 @@ function getRecordCardHTML(r) {
         : r.recordType === 'expense' ? 'Расход' : 'Работа';
     const profitColor = r.netProfit >= 0 ? 'var(--ios-success)' : 'var(--ios-danger)';
     const totalOrders = r.ordersDelivery || 0;
+    // ⭐ Заказы в час = выдача / часы (только если есть и то, и другое)
+    const ordersPerHour = (r.hours > 0 && r.ordersDelivery > 0) ?
+        (r.ordersDelivery / r.hours).toFixed(1) :
+        null;
     const cardId = 'card-details-' + r.id;
 
     const details = [];
@@ -807,6 +769,7 @@ function getRecordCardHTML(r) {
         <div class="record-card-metrics">
             <div class="rcm"><ion-icon name="time-outline"></ion-icon> ${r.hours || 0} ч</div>
             <div class="rcm"><ion-icon name="cube-outline"></ion-icon> ${totalOrders} зак.</div>
+            ${ordersPerHour ? `<div class="rcm rcm-oph"><ion-icon name="speedometer-outline"></ion-icon> ${ordersPerHour} з/ч</div>` : ''}
             <div class="rcm"><ion-icon name="navigate-outline"></ion-icon> ${r.distance ? r.distance.toFixed(1) : 0} км</div>
             ${r.weight ? `<div class="rcm"><ion-icon name="scale-outline"></ion-icon> ${r.weight.toFixed(1)} кг</div>` : ''}
         </div>
@@ -1154,14 +1117,13 @@ function populateMonthYearSelects(monthSelectId, yearSelectId, yearsBack = 5, ye
         months.add((d.getMonth() + 1).toString().padStart(2, '0'));
         years.add(d.getFullYear());
     });
-    
+
     const ms = document.getElementById(monthSelectId);
     const ys = document.getElementById(yearSelectId);
     if (!ms || !ys) return;
 
     const cm = ms.value, cy = ys.value;
-    
-    // Месяцы
+
     ms.innerHTML = '<option value="all">Все месяцы</option>';
     const names = ['', 'Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
     [...months].sort((a, b) => a - b).forEach(m => {
@@ -1170,18 +1132,16 @@ function populateMonthYearSelects(monthSelectId, yearSelectId, yearsBack = 5, ye
         ms.appendChild(o);
     });
 
-    // Годы
-    ys.innerHTML = '<option value="all">Все годы</option>'; // ⭐ добавлен пункт
+    ys.innerHTML = '<option value="all">Все годы</option>';
     const nowY = new Date().getFullYear();
     const from = nowY - yearsBack, to = nowY + yearsForward;
-    
+
     for (let y = to; y >= from; y--) {
         const o = document.createElement('option');
         o.value = y; o.textContent = y;
         ys.appendChild(o);
     }
-    
-    // Добавляем годы из записей, если они вне диапазона
+
     [...years].sort((a, b) => b - a).forEach(y => {
         if (y < from || y > to) {
             const o = document.createElement('option');
@@ -1189,8 +1149,7 @@ function populateMonthYearSelects(monthSelectId, yearSelectId, yearsBack = 5, ye
             ys.appendChild(o);
         }
     });
-    
-    // Восстанавливаем значения
+
     if (cm) ms.value = cm;
     if (cy && cy !== 'undefined') ys.value = cy;
 }
@@ -1204,10 +1163,10 @@ function initHistoryFilters() {
     const ms = document.getElementById('history-month');
     const ys = document.getElementById('history-year');
     const now = new Date();
-    
+
     if (ms) ms.value = now.getMonth() + 1;
     if (ys) ys.value = now.getFullYear();
-    
+
     currentHistoryMonth = now.getMonth() + 1;
     currentHistoryYear = now.getFullYear();
     showAllHistoryMode = false;
@@ -1238,16 +1197,14 @@ function updateAnalytics() {
     const monthSelect = document.getElementById('filter-month');
     const yearSelect = document.getElementById('filter-year');
     const titleElement = document.getElementById('analytics-month-title');
-    
+
     const monthValue = monthSelect ? monthSelect.value : '';
     const yearValue = yearSelect ? yearSelect.value : '';
-    
-    // === 1. ОБНОВЛЕНИЕ ЗАГОЛОВКА ===
+
     if (titleElement) {
         const monthText = monthSelect && monthSelect.selectedIndex >= 0 ?
-            monthSelect.options[monthSelect.selectedIndex].text :
-            '';
-        
+            monthSelect.options[monthSelect.selectedIndex].text : '';
+
         if ((!monthValue || monthValue === 'all') && (!yearValue || yearValue === 'all')) {
             titleElement.innerText = 'ВСЕ ВРЕМЯ';
         } else if ((!monthValue || monthValue === 'all') && yearValue && yearValue !== 'all') {
@@ -1258,28 +1215,26 @@ function updateAnalytics() {
             titleElement.innerText = `${monthText} ${yearValue}`.toUpperCase();
         }
     }
-    
-    // === 2. ФИЛЬТРАЦИЯ ДАННЫХ ===
+
     let list = [...records];
-    
+
     if (monthValue && monthValue !== 'all') {
         list = list.filter(r => {
             const d = parseLocalDate(r.date);
             return d && (d.getMonth() + 1).toString().padStart(2, '0') === monthValue;
         });
     }
-    
+
     if (yearValue && yearValue !== 'all') {
         list = list.filter(r => {
             const d = parseLocalDate(r.date);
             return d && d.getFullYear().toString() === yearValue;
         });
     }
-    
-    // === 3. ПОДСЧЕТ СТАТИСТИКИ ===
+
     const unique = new Set();
     list.forEach(r => { if (r.hours > 0 || r.recordType === 'work') unique.add(r.date); });
-    
+
     const s = {
         totalIncome: list.reduce((x, r) => x + (r.totalIncome || 0), 0),
         totalFuel: list.reduce((x, r) => x + (r.fuelCost || 0), 0),
@@ -1292,15 +1247,14 @@ function updateAnalytics() {
         totalDistance: list.reduce((x, r) => x + (r.distance || 0), 0),
         workingDays: unique.size
     };
-    
+
     const avgIncome = s.workingDays > 0 ? s.totalIncome / s.workingDays : 0;
     const avgProfit = s.workingDays > 0 ? s.netProfit / s.workingDays : 0;
     const avgHour = s.totalHours > 0 ? s.netProfit / s.totalHours : 0;
     const avgCheck = s.totalOrders > 0 ? s.totalIncome / s.totalOrders : 0;
     const oph = s.totalHours > 0 ? s.totalOrders / s.totalHours : 0;
     const eff = s.totalIncome > 0 ? (s.netProfit / s.totalIncome) * 100 : 0;
-    
-    // === 4. ВЫВОД НА ЭКРАН ===
+
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     set('total-income', formatMoney(s.totalIncome));
     set('avg-income-per-day', formatMoney(avgIncome));
@@ -1318,7 +1272,7 @@ function updateAnalytics() {
     set('avg-check', formatMoney(avgCheck));
     set('orders-per-hour', oph.toFixed(2));
     set('efficiency-percent', eff.toFixed(2) + '%');
-    
+
     updateCharts(list);
 }
 
@@ -1383,26 +1337,24 @@ function initComparisonSelectors() {
 
 function getPeriodStats(month, year) {
     let list = [...records];
-    
-    // Проверка года (игнорируем 'all')
+
     if (year && year !== 'all') {
         list = list.filter(r => {
             const d = parseLocalDate(r.date);
             return d && d.getFullYear().toString() === year;
         });
     }
-    
-    // Проверка месяца (игнорируем 'all' и пустые)
+
     if (month && month !== 'all' && month !== '') {
         list = list.filter(r => {
             const d = parseLocalDate(r.date);
             return d && (d.getMonth() + 1).toString().padStart(2, '0') === month;
         });
     }
-    
+
     const unique = new Set();
     list.forEach(r => { if (r.hours > 0 || r.recordType === 'work') unique.add(r.date); });
-    
+
     return {
         totalIncome: list.reduce((x, r) => x + (r.totalIncome || 0), 0),
         totalExpenses: list.reduce((x, r) => x + (r.totalExpenses || 0), 0),
@@ -1417,10 +1369,10 @@ function getPeriodStats(month, year) {
 
 function formatPeriodName(month, year) {
     const n = ['', 'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-    
+
     const isValidMonth = month && month !== 'all' && month !== '';
     const isValidYear = year && year !== 'all' && year !== '';
-    
+
     if (isValidMonth && isValidYear) return `${n[+month]} ${year}`;
     if (isValidYear) return `${year} год`;
     if (isValidMonth) return `${n[+month]}`;
@@ -1572,7 +1524,7 @@ function quickCompare(type) {
 // РЕДАКТИРОВАНИЕ / УДАЛЕНИЕ
 // ============================================
 function editRecord(id) {
-    window.editingId = id; // ⭐ синхронизация с entry-module
+    window.editingId = id;
     if (typeof window.openEntryModal === 'function') window.openEntryModal(id);
 }
 
@@ -1583,15 +1535,12 @@ async function deleteRecord(id, confirmDelete = true) {
     saveData();
     renderTable();
     populateFilters();
-    
-    // ⭐ Обновляем аналитику
     updateAnalytics();
-    
-    // ⭐ СИНХРОНИЗАЦИЯ С КАЛЕНДАРЕМ
+
     if (typeof window.forceSyncHistoryToCalendar === 'function') {
         window.forceSyncHistoryToCalendar();
     }
-    
+
     if (typeof window.updateHomeTab === 'function' &&
         document.getElementById('tab-home')?.classList.contains('active')) {
         window.updateHomeTab();
@@ -1656,29 +1605,24 @@ async function saveRecord(e) {
     if (en) en.style.display = 'none';
     records.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-    // Сохраняем в Firebase и локально
     if (typeof db !== 'undefined') await saveRecordToFirebase(normalized);
     saveData();
 
-    // ⭐ 1. СНАЧАЛА СИНХРОНИЗИРУЕМ КАЛЕНДАРЬ (ДО alert, чтобы не блокировать)
     if (typeof window.forceSyncHistoryToCalendar === 'function') {
         console.log('🔥 saveRecord → forceSyncHistoryToCalendar');
         window.forceSyncHistoryToCalendar();
     }
 
-    // ⭐ 2. ОБНОВЛЯЕМ ИНТЕРФЕЙС
     if (typeof window.clearForm === 'function') window.clearForm();
     renderTable();
     populateFilters();
     updateAnalytics();
 
-    // ⭐ 3. ОБНОВЛЯЕМ ГЛАВНУЮ (если открыта)
     if (typeof window.updateHomeTab === 'function' &&
         document.getElementById('tab-home')?.classList.contains('active')) {
         window.updateHomeTab();
     }
 
-    // ⭐ 4. ALERT В САМОМ КОНЦЕ (не мешает синхронизации)
     let msg = '✅ Сохранено!';
     if (normalized.recordType === 'expense') msg += '\nРасход: ' + formatMoney(normalized.totalExpenses);
     else if (normalized.recordType === 'bonus') msg += '\nБонус: ' + formatMoney(normalized.bonusPay || 0);
@@ -1694,26 +1638,55 @@ async function saveRecord(e) {
 window.saveRecord = saveRecord;
 
 // ============================================
-// НАВИГАЦИЯ
+// НАВИГАЦИЯ (v5.3 — тарифы только в настройках)
 // ============================================
 function switchTab(tabName) {
+    // ⭐ Допустимые вкладки
+    const validTabs = ['home', 'history', 'analytics', 'fuel', 'repair', 'shifts'];
+    
+    // Настройки — отдельная модалка
     if (tabName === 'settings') {
         if (typeof window.openAppSettings === 'function') window.openAppSettings();
         return;
     }
+    
+    // ⭐ Тарифы → открываем настройки (там форма тарифов)
+    if (tabName === 'tariffs') {
+        if (typeof window.openAppSettings === 'function') window.openAppSettings();
+        return;
+    }
+    
+    // ⭐ Защита от несуществующих вкладок
+    if (!validTabs.includes(tabName)) {
+        console.warn('⚠️ switchTab: неизвестная вкладка "' + tabName + '", игнорирую');
+        return;
+    }
+    
+    // Снимаем активность со всех вкладок и кнопок
     document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
     document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    
+    // Активируем нужную вкладку
     const target = document.getElementById('tab-' + tabName);
-    if (target) target.classList.add('active');
+    if (target) {
+        target.classList.add('active');
+    } else {
+        console.error('❌ switchTab: элемент #tab-' + tabName + ' не найден в DOM');
+        return;
+    }
+    
+    // Подсвечиваем кнопку навигации
     const btn = document.querySelector('.nav-item[data-tab="' + tabName + '"]');
     if (btn) btn.classList.add('active');
-
+    
+    // Действия при активации вкладки
     switch (tabName) {
         case 'analytics':
             updateAnalytics();
             initComparisonSelectors();
             updateComparison();
             break;
+            
         case 'history':
             if (!window._historyInitialized) {
                 initHistoryFilters();
@@ -1721,10 +1694,19 @@ function switchTab(tabName) {
             }
             renderTable();
             break;
-        case 'tariffs': renderTariffs(); break;
+            
+        // ⭐ Вкладка 'tariffs' удалена — управление тарифами только в настройках
+        // Если кто-то вызовет switchTab('tariffs'), откроем настройки
+        case 'tariffs':
+        if (typeof window.openAppSettings === 'function') window.openAppSettings();
+        break;
+            
         case 'home':
-            setTimeout(() => { if (typeof window.updateHomeTab === 'function') window.updateHomeTab(); }, 50);
+            setTimeout(() => {
+                if (typeof window.updateHomeTab === 'function') window.updateHomeTab();
+            }, 50);
             break;
+            
         case 'fuel':
             setTimeout(() => {
                 if (typeof window.renderFuelLogs === 'function') window.renderFuelLogs();
@@ -1732,6 +1714,7 @@ function switchTab(tabName) {
                 if (typeof window.updateFuelChart === 'function') window.updateFuelChart();
             }, 50);
             break;
+            
         case 'repair':
             setTimeout(() => {
                 if (typeof window.renderRepairList === 'function') window.renderRepairList();
@@ -1739,12 +1722,14 @@ function switchTab(tabName) {
                 if (typeof window.updateRepairCharts === 'function') window.updateRepairCharts();
             }, 50);
             break;
+            
         case 'shifts':
             setTimeout(() => {
                 if (typeof window.renderShiftCalendar === 'function') window.renderShiftCalendar();
             }, 50);
             break;
     }
+    
     saveState();
 }
 window.switchTab = switchTab;
@@ -1840,7 +1825,6 @@ document.addEventListener('click', function (e) {
     closeAllMenus();
 });
 
-// Обёртка switchTab для подсветки
 (function () {
     const orig = window.switchTab;
     if (typeof orig !== 'function') return;
@@ -1905,7 +1889,7 @@ document.addEventListener('click', function (e) {
 });
 
 // ============================================
-// ПРОФИЛЬ: АВАТАР + ИМЯ (связано с loadUserData)
+// ПРОФИЛЬ: АВАТАР + ИМЯ
 // ============================================
 function loadProfileAvatar() {
     const img = document.getElementById('avatar-image');
@@ -2067,7 +2051,6 @@ document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') window.closeNameModal();
 });
 
-// Долгое нажатие на аватар — удалить
 (function () {
     const c = document.getElementById('profile-avatar-container');
     if (!c) return;
@@ -2090,6 +2073,18 @@ window.openAppSettings = function() {
     if (!modal) return;
     modal.style.display = 'flex';
     requestAnimationFrame(() => modal.classList.add('visible'));
+    
+    // ⭐ Разворачиваем секцию "Тарифы и история" при открытии настроек
+    setTimeout(() => {
+        // Сворачиваем все секции по умолчанию
+        modal.querySelectorAll('.collapse-region').forEach(r => r.classList.add('collapsed'));
+        modal.querySelectorAll('.collapse-toggle').forEach(t => t.classList.remove('open'));
+        
+        // Обновляем список тарифов
+        if (typeof window.renderTariffs === 'function') {
+            window.renderTariffs();
+        }
+    }, 150);
 };
 window.closeAppSettings = function () {
     const modal = document.getElementById('tab-settings');
@@ -2283,7 +2278,6 @@ const _iosTimer = setInterval(() => {
 }, 1000);
 new MutationObserver(() => initCustomSelects()).observe(document.body, { childList: true, subtree: true });
 
-// Пересчёт таблицы при смене iOS-селекта в истории
 document.addEventListener('change', function (e) {
     const sel = e.target;
     if (!sel || sel.tagName !== 'SELECT' || !sel.dataset.iosDone) return;
@@ -2300,23 +2294,19 @@ document.addEventListener('change', function (e) {
     function setupCollapse() {
         const modal = document.getElementById('tab-settings');
         if (!modal) return;
-        
-        // 1. Ищем все заголовки в настройках
+
         const allH2 = Array.from(modal.querySelectorAll('h2'));
-        
-        // 2. Настраиваем "Тарифы"
+
         const tariffsH2 = allH2.find(el => el.textContent.includes('Тарифы') || el.textContent.includes('Управление тарифами'));
         if (tariffsH2 && !tariffsH2.classList.contains('collapse-toggle')) {
             const card = tariffsH2.closest('.card');
             if (card) {
-                // Создаем контейнер для скрытия
                 const region = document.createElement('div');
                 region.className = 'collapse-region collapsed';
                 const inner = document.createElement('div');
                 inner.className = 'collapse-inner';
                 region.appendChild(inner);
-                
-                // Переносим всё после заголовка в контейнер
+
                 let node = tariffsH2.nextElementSibling;
                 while (node) {
                     const cur = node;
@@ -2324,8 +2314,7 @@ document.addEventListener('change', function (e) {
                     inner.appendChild(cur);
                 }
                 card.appendChild(region);
-                
-                // Ищем и скрываем "Массовые действия" и "Историю тарифов"
+
                 let region2 = null;
                 let nextCard = card.nextElementSibling;
                 const extraCards = [];
@@ -2347,8 +2336,7 @@ document.addEventListener('change', function (e) {
                     card.parentNode.insertBefore(region2, extraCards[0]);
                     extraCards.forEach(b => inner2.appendChild(b));
                 }
-                
-                // Добавляем стрелочку и клик
+
                 tariffsH2.classList.add('collapse-toggle');
                 if (!tariffsH2.querySelector('.collapse-chevron')) {
                     const chev = document.createElement('ion-icon');
@@ -2356,17 +2344,16 @@ document.addEventListener('change', function (e) {
                     chev.className = 'collapse-chevron';
                     tariffsH2.appendChild(chev);
                 }
-                
+
                 tariffsH2.addEventListener('click', function() {
                     const isCollapsed = region.classList.contains('collapsed');
                     region.classList.toggle('collapsed', !isCollapsed);
                     if (region2) region2.classList.toggle('collapsed', !isCollapsed);
-                    tariffsH2.classList.toggle('open', isCollapsed); // Если было свернуто -> открываем
+                    tariffsH2.classList.toggle('open', isCollapsed);
                 });
             }
         }
-        
-        // 3. Настраиваем "Мои автомобили"
+
         const vehiclesH2 = allH2.find(el => el.textContent.includes('Мои автомобили'));
         if (vehiclesH2 && !vehiclesH2.classList.contains('collapse-toggle')) {
             const card = vehiclesH2.closest('.card');
@@ -2376,7 +2363,7 @@ document.addEventListener('change', function (e) {
                 const inner = document.createElement('div');
                 inner.className = 'collapse-inner';
                 region.appendChild(inner);
-                
+
                 let node = vehiclesH2.nextElementSibling;
                 while (node) {
                     const cur = node;
@@ -2384,7 +2371,7 @@ document.addEventListener('change', function (e) {
                     inner.appendChild(cur);
                 }
                 card.appendChild(region);
-                
+
                 vehiclesH2.classList.add('collapse-toggle');
                 if (!vehiclesH2.querySelector('.collapse-chevron')) {
                     const chev = document.createElement('ion-icon');
@@ -2392,7 +2379,7 @@ document.addEventListener('change', function (e) {
                     chev.className = 'collapse-chevron';
                     vehiclesH2.appendChild(chev);
                 }
-                
+
                 vehiclesH2.addEventListener('click', function() {
                     const isCollapsed = region.classList.contains('collapsed');
                     region.classList.toggle('collapsed', !isCollapsed);
@@ -2401,20 +2388,17 @@ document.addEventListener('change', function (e) {
             }
         }
     }
-    
-    // Запускаем при загрузке DOM
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', setupCollapse);
     } else {
         setupCollapse();
     }
-    
-    // ⭐ ГЛАВНЫЙ ФИКС: принудительно сворачиваем при КАЖДОМ открытии настроек
+
     const origOpen = window.openAppSettings;
     window.openAppSettings = function() {
         if (typeof origOpen === 'function') origOpen();
-        
-        // Ждем 50мс, чтобы модалка отрисовалась, и сворачиваем всё
+
         setTimeout(() => {
             const modal = document.getElementById('tab-settings');
             if (!modal) return;
@@ -2470,7 +2454,7 @@ function addFormValidation() {
 // ИНИЦИАЛИЗАЦИЯ
 // ============================================
 document.addEventListener('DOMContentLoaded', function () {
-    console.log('📱 DOM загружен, инициализация ядра...');
+    console.log('📱 DOM загружен, инициализация ядра v6.0...');
 
     (async function initApp() {
         await loadData();
@@ -2485,8 +2469,9 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         if (fixed) saveData();
 
-        const form = document.getElementById('tariff-form');
-        if (form) form.addEventListener('submit', saveTariff);
+        // ⭐ Обработчик тарифной формы теперь в tariff-module.js — здесь НЕ добавляем
+        // const form = document.getElementById('tariff-form');
+        // if (form) form.addEventListener('submit', saveTariff);
 
         const main = document.querySelector('.container');
         const nav = document.querySelector('.bottom-nav');
@@ -2513,7 +2498,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }, 30000);
 
-    // FAB tooltip
     const fab = document.getElementById('fab-add');
     const tip = document.getElementById('fab-tooltip');
     if (fab && tip) {
@@ -2527,7 +2511,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Двойной клик по имени
     const nameEl = document.getElementById('profile-name');
     if (nameEl) {
         nameEl.addEventListener('dblclick', window.showEditNameDialog);
@@ -2540,7 +2523,6 @@ document.addEventListener('DOMContentLoaded', function () {
     setTimeout(() => restoreState(), 500);
 });
 
-// Ресайз → перерендер карточек
 let _rzTimer;
 window.addEventListener('resize', () => {
     clearTimeout(_rzTimer);
@@ -2549,7 +2531,6 @@ window.addEventListener('resize', () => {
     }, 250);
 });
 
-// Восстановление активной кнопки переключателя вида
 (function () {
     const bt = document.getElementById('vmt-table');
     const bc = document.getElementById('vmt-cards');
@@ -2559,8 +2540,7 @@ window.addEventListener('resize', () => {
 })();
 
 // ============================================
-// ОБЩИЙ КАРКАС ТУЛТИПА (позиционирование + закрытие)
-// Контент формируют модули (fuel/repair)
+// ОБЩИЙ КАРКАС ТУЛТИПА
 // ============================================
 (function () {
     let _currentTip = null;
@@ -2618,7 +2598,6 @@ window.addEventListener('resize', () => {
 
 // ============================================
 // ПАТЧ: модалка «Настройки» → стиль fuel/repair
-// (только графика, логика/id/onclick НЕ трогается)
 // ============================================
 (function () {
     'use strict';
@@ -2661,7 +2640,6 @@ window.addEventListener('resize', () => {
             if (BLACKLIST.has(name)) return;
             const parent = icon.parentElement;
             if (!parent) return;
-            // иконка без подписи рядом (крестик X в шапке) — не оборачиваем
             if (parent.textContent.trim() === '') return;
             const span = document.createElement('span');
             span.className = 'asm-icon-badge ' + colorFor(name);
@@ -2706,8 +2684,7 @@ function toggleSettingsSection(headerEl) {
     const card = headerEl.closest('.settings-card');
     if (!card) return;
     card.classList.toggle('collapsed');
-    
-    // Запоминаем состояние по тексту заголовка
+
     const title = (headerEl.textContent || '').trim();
     try {
         const state = JSON.parse(localStorage.getItem('settingsAccordionState') || '{}');
@@ -2716,7 +2693,6 @@ function toggleSettingsSection(headerEl) {
     } catch (e) {}
 }
 
-// Восстановление состояния (свёрнутые секции остаются свёрнутыми)
 function restoreSettingsAccordionState() {
     try {
         const state = JSON.parse(localStorage.getItem('settingsAccordionState') || '{}');
@@ -2736,94 +2712,85 @@ if (document.readyState === 'loading') {
 window.toggleSettingsSection = toggleSettingsSection;
 
 // ============================================
-// SWIPE TO DISMISS — закрытие модалок свайпом вниз
+// SWIPE TO DISMISS
 // ============================================
 (function() {
     'use strict';
-    
-    const DISMISS_THRESHOLD = 120; // пикселей, после которых модалка закроется
-    
+
+    const DISMISS_THRESHOLD = 120;
+
     function enableSwipeToDismiss(overlayId, closeFn) {
         const overlay = document.getElementById(overlayId);
         if (!overlay) return;
-        
+
         const modal = overlay.querySelector('.fuel-modal, .entry-modal, .cp-settings-modal');
         if (!modal) return;
-        
-        // Зона свайпа: ручка или шапка
+
         const dragHandle = overlay.querySelector('.fuel-modal-handle, .entry-modal-handle, .fuel-modal-header');
         if (!dragHandle) return;
-        
+
         let startY = 0;
         let currentY = 0;
         let isDragging = false;
         let isAnimating = false;
-        
-        // Тело со скроллом (для проверки scrollTop)
+
         const modalBody = overlay.querySelector('.fuel-modal-body, .entry-modal-body, .cp-settings-body');
-        
+
         function canSwipe() {
-            // Разрешаем свайп только если контент прокручен до самого верха
             return !modalBody || modalBody.scrollTop <= 2;
         }
-        
+
         function onTouchStart(e) {
             if (isAnimating) return;
             if (!canSwipe()) return;
             if (e.touches.length !== 1) return;
-            
+
             isDragging = true;
             startY = e.touches[0].clientY;
             currentY = startY;
             modal.style.transition = 'none';
         }
-        
+
         function onTouchMove(e) {
             if (!isDragging) return;
             currentY = e.touches[0].clientY;
             const deltaY = currentY - startY;
-            
-            // Реагируем только на движение ВНИЗ
+
             if (deltaY > 0) {
-                // Если пользователь начал тянуть вниз — блокируем скролл страницы
                 if (deltaY > 5) e.preventDefault();
-                // Плавное сопротивление после 100px
                 const resistance = deltaY < 100 ? 1 : 100 + (deltaY - 100) * 0.4;
                 modal.style.transform = `translateY(${resistance}px)`;
             }
         }
-        
+
         function onTouchEnd() {
             if (!isDragging) return;
             isDragging = false;
             isAnimating = true;
-            
+
             const deltaY = currentY - startY;
-            
+
             if (deltaY > DISMISS_THRESHOLD) {
-                // Закрываем
                 modal.style.transition = 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)';
                 modal.style.transform = 'translateY(100%)';
-                
+
                 setTimeout(() => {
                     modal.style.transform = '';
                     isAnimating = false;
                     if (typeof closeFn === 'function') closeFn();
                 }, 300);
             } else {
-                // Возвращаем на место
                 modal.style.transition = 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)';
                 modal.style.transform = '';
                 setTimeout(() => { isAnimating = false; }, 350);
             }
         }
-        
+
         dragHandle.addEventListener('touchstart', onTouchStart, { passive: true });
         dragHandle.addEventListener('touchmove', onTouchMove, { passive: false });
         dragHandle.addEventListener('touchend', onTouchEnd);
         dragHandle.addEventListener('touchcancel', onTouchEnd);
-        
-        // Курсор grab для десктопа
+
         dragHandle.style.cursor = 'grab';
         dragHandle.addEventListener('mousedown', (e) => {
             if (isAnimating) return;
@@ -2862,8 +2829,7 @@ window.toggleSettingsSection = toggleSettingsSection;
             }
         });
     }
-    
-    // Инициализация для всех модалок
+
     function initAllSwipeDismiss() {
         enableSwipeToDismiss('fuel-modal-overlay', () => {
             if (typeof window.closeFuelModal === 'function') window.closeFuelModal();
@@ -2881,32 +2847,32 @@ window.toggleSettingsSection = toggleSettingsSection;
             if (typeof window.closeNameModal === 'function') window.closeNameModal();
         });
     }
-    
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initAllSwipeDismiss);
     } else {
         initAllSwipeDismiss();
     }
-    
-    // Наблюдаем за DOM на случай динамического создания модалок
+
     const observer = new MutationObserver(() => {
         initAllSwipeDismiss();
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    
+
     console.log('✅ Swipe-to-dismiss модуль загружен');
-})();    
+})();
+
+
 
 // ============================================
-// ЭКСПОРТ В WINDOW
+// ЭКСПОРТ В WINDOW (v6.0 — без тарифных функций)
 // ============================================
 window.loadUserData = loadUserData;
 window.loadData = loadData;
 window.saveData = saveData;
 window.normalizeRecord = normalizeRecord;
-window.normalizeTariff = normalizeTariff;
+
 window.renderTable = renderTable;
-window.renderTariffs = renderTariffs;
 window.populateFilters = populateFilters;
 window.updateAnalytics = updateAnalytics;
 window.showToast = showToast;
@@ -2920,9 +2886,7 @@ window.setViewMode = setViewMode;
 window.toggleCardDetails = toggleCardDetails;
 window.editRecord = editRecord;
 window.deleteRecord = deleteRecord;
-window.saveTariff = saveTariff;
-window.deleteTariff = deleteTariff;
-window.recalculateAllTariffs = recalculateAllTariffs;
+
 window.updateComparison = updateComparison;
 window.quickCompare = quickCompare;
 window.initComparisonSelectors = initComparisonSelectors;
@@ -2939,8 +2903,7 @@ window.closeFabMenu = closeFabMenu;
 window.formatMoney = formatMoney;
 window.formatDate = formatDate;
 window.parseLocalDate = parseLocalDate;
-window.getTariffForDate = getTariffForDate;
-window.getCurrentTariff = getCurrentTariff;
+
 window.calcIncome = calcIncome;
 window.calcExpenses = calcExpenses;
 window.saveRecordToFirebase = saveRecordToFirebase;
@@ -2953,4 +2916,9 @@ window.loadAvatarFromFirebase = loadAvatarFromFirebase;
 window.removeAvatar = removeAvatar;
 window.updateUserName = updateUserName;
 
-console.log('✅ script.js (ядро v5.2) загружен');
+// ⭐ Тарифные функции НЕ экспортируем — они в tariff-module.js:
+// normalizeTariff, getTariffForDate, getCurrentTariff,
+// saveTariff, deleteTariff, recalculateAllTariffs, renderTariffs
+
+console.log('✅ script.js (ядро v6.0) загружен — тарифы вынесены в tariff-module.js');
+
